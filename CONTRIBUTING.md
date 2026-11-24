@@ -29,6 +29,9 @@ make test     # go vet and go test -race
 make lint     # golangci-lint, at the version CI uses (see .github/workflows/ci.yml)
 ```
 
+A change to `install.sh` or `install.ps1` needs `.github/scripts/test-install.sh` to pass
+(Linux or macOS; it needs python3 and openssl). CI also runs `install.ps1` on Windows.
+
 Tests run against fake API servers in-process; they never call the real Chainstack API.
 To try a change against the API, use your own API key and an organization you're happy to
 change, and name what you create so it's easy to find and delete.

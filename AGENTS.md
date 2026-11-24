@@ -16,7 +16,11 @@ make test     # go vet ./... and go test -race ./...
 make lint     # golangci-lint run ./...; CI pins the version in .github/workflows/ci.yml
 make build    # bin/chainstack
 go test ./cmd/chainstack/cli -run TestHelp_EveryCommandMeetsTheBar   # one test
+.github/scripts/test-install.sh   # install.sh, end to end, on Linux or macOS
 ```
+
+CI also runs `install.ps1` in Windows PowerShell 5.1 and PowerShell 7
+(`.github/scripts/test-install.ps1`), and BusyBox's wget on Linux.
 
 Tests run against in-process fake API servers (`newFakeAPI`).
 
@@ -79,7 +83,11 @@ Check every diff against these.
    CLI sends" in the same change.
 8. **Help meets the bar:** a Short, a Long and an Example for every command, and a default
    in every flag's usage (`TestHelp_EveryCommandMeetsTheBar`).
-9. **Tests pass on Windows.** Skip Unix file-mode checks there, and set `USERPROFILE` as
+9. **The installers stay https-only and fail closed.** Every download, and every redirect,
+   is https; a wget that doesn't check certificates is refused; a missing or failed
+   signature check never passes silently once a tool to check it is there. Each refusal
+   has a case in `test-install.sh` and `test-install.ps1`.
+10. **Tests pass on Windows.** Skip Unix file-mode checks there, and set `USERPROFILE` as
    well as `HOME` when a test touches the config.
 
 ## Review notes

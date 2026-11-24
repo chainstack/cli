@@ -64,18 +64,65 @@ jobs:
       - run: go vet ./...
       - run: go test ${{ matrix.race }} ./...
 
+  # The installers, run for real against a release built in the job and served
+  # from it over https: install.sh with curl and wget on Linux and macOS, and
+  # BusyBox's wget on Linux; install.ps1 in Windows PowerShell 5.1 and
+  # PowerShell 7 on Windows.
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: shellcheck
+        if: runner.os == 'Linux'
+        run: |
+          command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
+          shellcheck -s sh install.sh .github/scripts/*.sh
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: .github/scripts/test-install.sh
+      - name: PSScriptAnalyzer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          }
+          # The installer talks to a person at a console, so Write-Host is right.
+          $found = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Warning, Error -ExcludeRule PSAvoidUsingWriteHost
+          $found | Format-Table -AutoSize RuleName, Line, Message | Out-String -Width 200
+          if ($found) { exit 1 }
+      - name: install.ps1 in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .github/scripts/test-install.ps1 -Shell powershell
+      - name: install.ps1 in PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .github/scripts/test-install.ps1 -Shell pwsh
+
   # The check branch protection requires: it passes only when every OS's
-  # tests did. It runs even when they fail, since a skipped required check
-  # counts as passed.
+  # tests and installer tests did. It runs even when they fail, since a
+  # skipped required check counts as passed.
   test:
-    needs: tests
+    needs: [tests, installers]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: test "$RESULT" = success
+      - run: test "$TESTS" = success && test "$INSTALLERS" = success
         env:
-          RESULT: ${{ needs.tests.result }}
+          TESTS: ${{ needs.tests.result }}
+          INSTALLERS: ${{ needs.installers.result }}
 
   build:
     runs-on: ubuntu-24.04

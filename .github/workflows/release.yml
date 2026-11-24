@@ -46,11 +46,14 @@ jobs:
           https://github.com/anchore/syft/releases/download/v1.56.0/syft_1.56.0_linux_amd64.tar.gz
           1c2493cfcf52d3367d6cb25780d9190c111c2219c34c820574c43e8bae15c528
           syft
+      # GoReleaser checks each binary's Go version as it builds it, before
+      # uploading anything (see the build hook in .goreleaser.yaml).
       - name: Build, sign and publish a draft release
         run: goreleaser release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Check the Go toolchain in every binary
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+      - name: Check all six binaries were built
         run: .github/scripts/check-go-version.sh dist
       # Build attestations need a public repository on GitHub's Team plan.
       - name: Attest the build
