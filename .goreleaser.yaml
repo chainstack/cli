@@ -24,6 +24,11 @@ builds:
       - -X github.com/chainstack/cli/internal/version.Commit={{ .ShortCommit }}
       - -X github.com/chainstack/cli/internal/version.BuildDate={{ .CommitDate }}
     mod_timestamp: "{{ .CommitTimestamp }}"
+    hooks:
+      # Each binary's Go version is checked as it's built, before a release
+      # uploads anything.
+      post:
+        - cmd: .github/scripts/check-go-version.sh "{{ .Path }}"
 
 archives:
   - id: chainstack
@@ -88,7 +93,11 @@ release:
     cosign verify-blob checksums.txt \
       --bundle checksums.txt.sigstore.json \
       --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
-      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-github-workflow-repository chainstack/cli \
+      --certificate-github-workflow-trigger push
     sha256sum --ignore-missing -c checksums.txt
-    gh attestation verify <archive> --repo chainstack/cli
+    gh attestation verify <archive> --repo chainstack/cli \
+      --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --source-ref "refs/tags/{{ .Tag }}" --deny-self-hosted-runners
     ```
