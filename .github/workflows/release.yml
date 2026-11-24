@@ -1,0 +1,66 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write     # create the draft release and upload its files
+      id-token: write     # Sigstore signing and build attestations
+      attestations: write # build attestations
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false # a release never builds from a cache another run wrote
+      - name: Install GoReleaser
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Linux_x86_64.tar.gz
+          d2483159e6007f814132cb56635ad30a70013dbeb813d6033a7e01adf6ae108c
+          goreleaser
+      - name: Install cosign
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64
+          424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+          cosign -
+      - name: Install syft
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/anchore/syft/releases/download/v1.56.0/syft_1.56.0_linux_amd64.tar.gz
+          1c2493cfcf52d3367d6cb25780d9190c111c2219c34c820574c43e8bae15c528
+          syft
+      - name: Build, sign and publish a draft release
+        run: goreleaser release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check the Go toolchain in every binary
+        run: .github/scripts/check-go-version.sh dist
+      # Build attestations need a public repository on GitHub's Team plan.
+      - name: Attest the build
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+      - name: Note a skipped attestation
+        if: github.event.repository.visibility != 'public'
+        run: echo "::warning::The repository isn't public, so this release has no build attestation."

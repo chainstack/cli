@@ -1,0 +1,100 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The job names are the repository's required status checks: keep them as
+# they are, with no matrix.
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # v2.10.1: later versions add findings (goconst above all) not yet fixed.
+      - name: Install golangci-lint
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/golangci/golangci-lint/releases/download/v2.10.1/golangci-lint-2.10.1-linux-amd64.tar.gz
+          dfa775874cf0561b404a02a8f4481fc69b28091da95aa697259820d429b09c99
+          golangci-lint golangci-lint-2.10.1-linux-amd64/golangci-lint
+      - name: golangci-lint
+        run: golangci-lint run ./...
+      - name: Formatting
+        run: golangci-lint fmt --diff ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  tests:
+    # Every OS the CLI ships for: error wording and paths differ on Windows.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            race: -race
+          - os: macos-15
+            race: -race
+          - os: windows-2025
+            race: "" # the race detector needs a C toolchain on Windows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test ${{ matrix.race }} ./...
+
+  # The check branch protection requires: it passes only when every OS's
+  # tests did. It runs even when they fail, since a skipped required check
+  # counts as passed.
+  test:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.tests.result }}
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install GoReleaser
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Linux_x86_64.tar.gz
+          d2483159e6007f814132cb56635ad30a70013dbeb813d6033a7e01adf6ae108c
+          goreleaser
+      - name: Build every platform
+        run: goreleaser build --snapshot --clean
+      - name: Check the Go toolchain in every binary
+        run: .github/scripts/check-go-version.sh dist

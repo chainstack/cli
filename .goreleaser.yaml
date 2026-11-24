@@ -1,0 +1,94 @@
+# GoReleaser builds and publishes chainstack. CI runs `goreleaser build
+# --snapshot` on every change; .github/workflows/release.yml runs `goreleaser
+# release` on a v* tag; `make snapshot` builds every archive locally.
+version: 2
+project_name: chainstack
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: chainstack
+    main: ./cmd/chainstack
+    binary: chainstack
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/chainstack/cli/internal/version.Version=v{{ .Version }}
+      - -X github.com/chainstack/cli/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/chainstack/cli/internal/version.BuildDate={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: chainstack
+    ids: [chainstack]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+# One SPDX SBOM per archive, made by syft.
+sboms:
+  - id: archive
+    artifacts: archive
+    documents:
+      - "{{ .ArtifactName }}.sbom.json"
+    cmd: syft
+    args: ["$artifact", "--output", "spdx-json=$document"]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# checksums.txt is signed keylessly with Sigstore, by the release workflow's
+# GitHub identity: checksums.txt.sigstore.json holds the signature and its
+# certificate.
+signs:
+  - id: cosign
+    artifacts: checksum
+    cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--bundle=${signature}", "--yes", "${artifact}"]
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev+{{ .ShortCommit }}"
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^ci:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: chainstack
+    name: cli
+  # A person checks the draft and publishes it.
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  footer: |
+    ## Verify
+
+    ```sh
+    cosign verify-blob checksums.txt \
+      --bundle checksums.txt.sigstore.json \
+      --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    sha256sum --ignore-missing -c checksums.txt
+    gh attestation verify <archive> --repo chainstack/cli
+    ```
