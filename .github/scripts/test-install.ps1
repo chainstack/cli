@@ -208,4 +208,6 @@ if (`$ErrorActionPreference -ne `$before) { throw 'ErrorActionPreference changed
 }
 
 Write-Host "$n cases, $fails failed"
-if ($fails) { exit 1 }
+# Exit explicitly: Actions' pwsh step otherwise exits with $LASTEXITCODE, the
+# last installer run's, and the last case is one that fails on purpose.
+if ($fails) { exit 1 } else { exit 0 }
