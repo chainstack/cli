@@ -72,6 +72,20 @@ param(
         }
     }
 
+    # Get-NativeOutput runs a native command and returns what it printed.
+    function Get-NativeOutput {
+        param([Parameter(Mandatory = $true)][string]$Command, [string[]]$Arguments)
+        $saved = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            return (& $Command @Arguments 2>&1 | Out-String)
+        } catch {
+            return ''
+        } finally {
+            $ErrorActionPreference = $saved
+        }
+    }
+
     function Test-Command([string]$Name) {
         return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
     }
@@ -137,8 +151,9 @@ param(
             Save-Url "https://api.github.com/repos/$Repo/releases/latest" $latest | Out-Null
             $Version = (Get-Content -Raw -LiteralPath $latest | ConvertFrom-Json).tag_name
         }
-        if ($Version -cmatch '^[0-9]') { $Version = "v$Version" }
-        if ($Version -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$') {
+        # \A and \z, not ^ and $: in .NET, $ also matches before a final newline.
+        if ($Version -cmatch '\A[0-9]') { $Version = "v$Version" }
+        if ($Version -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?\z') {
             Fail "not a version: '$Version'; pass one such as v0.1.0"
         }
 
@@ -168,6 +183,12 @@ param(
             if (-not $verified) { Fail "checksums.txt isn't signed by $Repo's release workflow for $Version; don't use this download" }
             $signed = $true
         } elseif ($ghReady) {
+            # An older gh lacks the flags that pin the source ref and the
+            # runner, and would otherwise fail below with a misleading message.
+            $help = Get-NativeOutput 'gh' @('attestation', 'verify', '--help')
+            if (-not ($help.Contains('--source-ref') -and $help.Contains('--deny-self-hosted-runners'))) {
+                Fail "this gh can't check the build attestation (no --source-ref or --deny-self-hosted-runners); update gh (https://cli.github.com) or install cosign, and run this again"
+            }
             Write-Host 'Checking the build attestation with gh'
             $attested = Invoke-Native 'gh' @('attestation', 'verify', $archivePath,
                 '--repo', $Repo, '--cert-identity', "$Workflow@refs/tags/$Version",

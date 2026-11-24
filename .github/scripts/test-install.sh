@@ -66,7 +66,7 @@ done
 
 # Tools: a base with everything in /usr/bin and /bin but curl, wget, gh and
 # cosign, which each case adds back as it needs them.
-mkdir -p "$work/base" "$work/curl" "$work/wget" "$work/cosign" "$work/gh-in" "$work/gh-out"
+mkdir -p "$work/base" "$work/curl" "$work/wget" "$work/cosign" "$work/gh-in" "$work/gh-old" "$work/gh-out"
 for dir in /usr/bin /bin; do
     for tool in "$dir"/*; do
         name=${tool##*/}
@@ -77,12 +77,16 @@ done
 ln -s "$(command -v curl)" "$work/curl/curl"
 real_wget=$(command -v wget || true)
 [ -z "$real_wget" ] || ln -s "$real_wget" "$work/wget/wget"
-# cosign that never verifies; gh logged in whose attestation check fails; gh logged out.
+# cosign that never verifies; gh logged in whose attestation check fails; the
+# same gh, too old for the pinning flags; gh logged out.
 printf '#!/bin/sh\nexit 1\n' >"$work/cosign/cosign"
-# shellcheck disable=SC2016 # the shim's own $1 and $2
-printf '#!/bin/sh\ncase "$1 $2" in "auth token") echo token; exit 0 ;; esac\nexit 1\n' >"$work/gh-in/gh"
+# shellcheck disable=SC2016 # the shims' own $1, $2 and $*
+printf '#!/bin/sh\ncase "$1 $2" in "auth token") echo token; exit 0 ;; esac\ncase "$*" in *--help*) echo "%s"; exit 0 ;; esac\nexit 1\n' \
+    "--deny-self-hosted-runners --source-ref" >"$work/gh-in/gh"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncase "$1 $2" in "auth token") echo token; exit 0 ;; esac\ncase "$*" in *--help*) echo "--repo"; exit 0 ;; esac\nexit 1\n' >"$work/gh-old/gh"
 printf '#!/bin/sh\nexit 1\n' >"$work/gh-out/gh"
-chmod +x "$work/cosign/cosign" "$work/gh-in/gh" "$work/gh-out/gh"
+chmod +x "$work/cosign/cosign" "$work/gh-in/gh" "$work/gh-old/gh" "$work/gh-out/gh"
 
 n=0
 fails=0
@@ -130,10 +134,10 @@ for tool in curl wget; do
     run "$tool: a version that doesn't exist" 1 "couldn't download" "$tools" CHAINSTACK_VERSION=v9.9.9
 done
 
-# Only the signature bundle redirects to http. curl refuses the redirect, so
-# the release reads as unsigned; wget's refusal must still be printed.
+# Only the signature bundle redirects to http: refused, and said so, rather
+# than read as a release with no signature.
 printf 'http://localhost:%s/%s/checksums.txt.sigstore.json\n' "$http_port" "$version" >"$files/checksums.txt.sigstore.json.location"
-run "curl: only the signature bundle redirects to http: unsigned" 0 "only the checksum is" "$work/curl"
+run "curl: only the signature bundle redirects to http: refused" 1 "not because it's missing" "$work/curl"
 if [ -n "$real_wget" ]; then
     run "wget: only the signature bundle redirects to http: refused" 1 "redirected away from https" "$work/wget"
 fi
@@ -146,9 +150,12 @@ run "CHAINSTACK_REQUIRE_SIGNATURE=maybe: refused" 1 "set it to 1 or 0" "$c" CHAI
 run "CHAINSTACK_REQUIRE_SIGNATURE=0: checksum only" 0 "only the checksum is" "$c" CHAINSTACK_REQUIRE_SIGNATURE=0
 run "cosign, but the release has no signature bundle: refused" 1 "which every release has" "$c:$work/cosign"
 run "gh logged in, the attestation doesn't verify: refused" 1 "has no build attestation" "$c:$work/gh-in"
+run "gh logged in, too old for the pinning flags: refused, saying why" 1 "this gh can't check the build attestation" "$c:$work/gh-old"
 run "gh not logged in: checksum only" 0 "only the checksum is" "$c:$work/gh-out"
 run "the version without its v" 0 "Checksum OK" "$c" CHAINSTACK_VERSION="${version#v}"
 run "not a version" 1 "not a version" "$c" CHAINSTACK_VERSION='latest; echo pwned'
+run "a version with a trailing newline" 1 "not a version" "$c" CHAINSTACK_VERSION="$version
+"
 run "a mirror that isn't http(s): refused" 1 "couldn't download" "$c" CHAINSTACK_DOWNLOAD_URL="file://$work/srv"
 
 cp "$files/$archive" "$work/archive.orig"

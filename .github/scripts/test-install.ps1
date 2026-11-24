@@ -87,9 +87,11 @@ try {
 
     # Tools: cosign that never verifies; gh logged in whose attestation check
     # fails; gh logged out. The base Path has neither the real gh nor cosign.
-    foreach ($d in 'cosign', 'gh-in', 'gh-out') { [IO.Directory]::CreateDirectory((Join-Path $work $d)) | Out-Null }
+    foreach ($d in 'cosign', 'gh-in', 'gh-old', 'gh-out') { [IO.Directory]::CreateDirectory((Join-Path $work $d)) | Out-Null }
     [IO.File]::WriteAllText((Join-Path $work 'cosign\cosign.cmd'), "@exit /b 1`r`n")
-    [IO.File]::WriteAllText((Join-Path $work 'gh-in\gh.cmd'), "@echo off`r`nif `"%~1 %~2`"==`"auth token`" (`r`n  echo token`r`n  exit /b 0`r`n)`r`nexit /b 1`r`n")
+    $ghShim = "@echo off`r`nif `"%~1 %~2`"==`"auth token`" (`r`n  echo token`r`n  exit /b 0`r`n)`r`nif `"%~3`"==`"--help`" (`r`n  echo {0}`r`n  exit /b 0`r`n)`r`nexit /b 1`r`n"
+    [IO.File]::WriteAllText((Join-Path $work 'gh-in\gh.cmd'), ($ghShim -f '--deny-self-hosted-runners --source-ref'))
+    [IO.File]::WriteAllText((Join-Path $work 'gh-old\gh.cmd'), ($ghShim -f '--repo'))
     [IO.File]::WriteAllText((Join-Path $work 'gh-out\gh.cmd'), "@exit /b 1`r`n")
     $basePath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 
@@ -187,9 +189,11 @@ if (`$ErrorActionPreference -ne `$before) { throw 'ErrorActionPreference changed
     Invoke-Case 'CHAINSTACK_REQUIRE_SIGNATURE=maybe: refused' 1 'set it to 1 or 0' -Vars @{ CHAINSTACK_REQUIRE_SIGNATURE = 'maybe' } | Out-Null
     Invoke-Case 'cosign, but the release has no signature bundle: refused' 1 'which every release has' -Tools (Join-Path $work 'cosign') | Out-Null
     Invoke-Case 'gh logged in, the attestation doesn''t verify: refused' 1 'has no build attestation' -Tools (Join-Path $work 'gh-in') | Out-Null
+    Invoke-Case 'gh logged in, too old for the pinning flags: refused, saying why' 1 'this gh can''t check the build attestation' -Tools (Join-Path $work 'gh-old') | Out-Null
     Invoke-Case 'gh not logged in: checksum only' 0 'only the checksum is' -Tools (Join-Path $work 'gh-out') | Out-Null
     Invoke-Case 'the version without its v' 0 'Checksum OK' -Vars @{ CHAINSTACK_VERSION = '0.0.1-test' } | Out-Null
     Invoke-Case 'not a version' 1 'not a version' -Vars @{ CHAINSTACK_VERSION = 'V0.0.1-test' } | Out-Null
+    Invoke-Case 'a version with a trailing newline' 1 'not a version' -Vars @{ CHAINSTACK_VERSION = "$version`n" } | Out-Null
 
     $zip = Join-Path $files $archive
     Copy-Item -LiteralPath $zip -Destination (Join-Path $work 'zip.orig')
