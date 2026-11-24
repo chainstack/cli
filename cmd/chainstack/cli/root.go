@@ -440,13 +440,6 @@ func closestCommands(cmd *cobra.Command, name string) []string {
 	return closest
 }
 
-// closeNames returns up to 5 of names close to want, closest first: names
-// that contain it or that it contains, then those a few edits away. Matching
-// ignores case.
-// flagHint is the fix for a flag error. An unknown flag that's an output
-// format — --markdown, --yaml, --table — points to -o, as only JSON has a
-// shorthand; one close to a real flag of the command names it; anything else
-// points to the help.
 // flagErrorMessage words a flag-parsing error from flag names and types only.
 // pflag's own messages repeat what was typed, and that can be an API key in
 // the wrong place, as in auth login --api-key-stdin=<key>, which would then
@@ -478,6 +471,10 @@ func flagErrorMessage(err error) string {
 	return err.Error()
 }
 
+// flagHint is the fix for a flag error. An unknown flag that's an output
+// format — --markdown, --yaml, --table — points to -o, as only JSON has a
+// shorthand; one close to a real flag of the command names it; anything else
+// points to the help.
 func flagHint(cmd *cobra.Command, err error) string {
 	help := fmt.Sprintf("Run `%s --help` for usage.", cmd.CommandPath())
 	name, ok := strings.CutPrefix(err.Error(), "unknown flag: --")
@@ -508,6 +505,9 @@ func flagHint(cmd *cobra.Command, err error) string {
 	return "Did you mean " + orList(near) + "?"
 }
 
+// closeNames returns up to 5 of names close to want, closest first: names
+// that contain it or that it contains, then those a few edits away. Matching
+// ignores case.
 func closeNames(want string, names []string) []string {
 	want = strings.ToLower(strings.TrimSpace(want))
 	type scored struct {
