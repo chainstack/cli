@@ -64,12 +64,15 @@ download() {
     if have curl; then
         curl -fsSL --proto "$PROTO" --proto-redir "$PROTO" -o "$2" "$1"
     elif have wget; then
-        # wget can't refuse a redirect to http, so a download that took one is
-        # refused once it's done: -S shows each redirect's Location.
+        # wget can't refuse a redirect away from https, so a download that took
+        # one is refused once it's done: -S shows each redirect's Location, and
+        # any absolute one must be https (relative ones keep the scheme).
         wget -q -S -O "$2" "$1" 2>"$2.headers" || { rm -f "$2.headers"; return 1; }
-        if [ "$PROTO" = "=https" ] && grep -qi '^[[:space:]]*location:[[:space:]]*http:' "$2.headers"; then
+        if [ "$PROTO" = "=https" ] &&
+            grep -i '^[[:space:]]*location:[[:space:]]*[a-z][a-z0-9+.-]*:' "$2.headers" |
+            grep -qiv '^[[:space:]]*location:[[:space:]]*https:'; then
             rm -f "$2" "$2.headers"
-            fail "$1 redirected to plain http; don't use this download"
+            fail "$1 redirected away from https; don't use this download"
         fi
         rm -f "$2.headers"
     else
