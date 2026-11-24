@@ -221,7 +221,9 @@ param(
         } else {
             [IO.File]::Move($new, $exe)
         }
-        Get-ChildItem -LiteralPath $InstallDir -Filter 'chainstack.exe.*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
+        # -like, not -Filter: Windows' own wildcards match more than they say.
+        Get-ChildItem -LiteralPath $InstallDir | Where-Object { $_.Name -like 'chainstack.exe.*.old' } |
+            Remove-Item -Force -ErrorAction SilentlyContinue
         Write-Host "Installed $exe"
 
         # The user's Path is read and written as stored, so entries such as

@@ -157,7 +157,7 @@ try {
 
     Invoke-Case 'installing again over chainstack.exe' 0 'Installed' -InstallDir $bin | Out-Null
     $n++
-    $left = @(Get-ChildItem -LiteralPath $bin -Filter 'chainstack.exe.*')
+    $left = @(Get-ChildItem -LiteralPath $bin | Where-Object { $_.Name -ne 'chainstack.exe' })
     if ($left.Count) { Write-Host ('{0,-3} {1,-66} FAIL: {2}' -f $n, 'no files left beside chainstack.exe', ($left.Name -join ', ')); $fails++ }
     else { Write-Host ('{0,-3} {1,-66} ok' -f $n, 'no files left beside chainstack.exe') }
 
