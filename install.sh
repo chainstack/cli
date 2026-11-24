@@ -74,12 +74,19 @@ esac
 # worth printing; a refused download still is.
 download() {
     if have curl; then
-        if [ "${3:-}" = optional ]; then
-            curl -fsL --proto "$PROTO" --proto-redir "$PROTO" -o "$2" "$1" 2>/dev/null
-        else
+        if [ "${3:-}" != optional ]; then
             curl -fsSL --proto "$PROTO" --proto-redir "$PROTO" -o "$2" "$1"
+            return
         fi
-        return
+        # curl exits 22 for an HTTP error such as 404: the file isn't there.
+        # Anything else, such as a redirect away from https, is refused.
+        rc=0
+        curl -fsL --proto "$PROTO" --proto-redir "$PROTO" -o "$2" "$1" 2>/dev/null || rc=$?
+        case "$rc" in
+            0) return 0 ;;
+            22) return 1 ;;
+            *) fail "couldn't download $1 (curl exit $rc), and not because it's missing; don't use this download" ;;
+        esac
     fi
     have wget || fail "curl or wget is needed"
     # wget can't be told to refuse a redirect away from https, and BusyBox's
@@ -126,6 +133,10 @@ sha256() {
     fi
 }
 
+gh_too_old() {
+    fail "this gh can't check the build attestation (no --source-ref or --deny-self-hosted-runners); update gh (https://cli.github.com) or install cosign, and run this again"
+}
+
 # verify_signature checks that checksums.txt was signed by the release
 # workflow for this tag. It returns 1 when no tool could check it.
 verify_signature() {
@@ -143,6 +154,11 @@ verify_signature() {
     # gh auth token reads the login without the network, so a blocked
     # api.github.com can't quietly skip the check: verifying then fails instead.
     if have gh && gh auth token --hostname github.com >/dev/null 2>&1; then
+        # An older gh lacks the flags that pin the source ref and the runner,
+        # and would otherwise fail below with a misleading message.
+        help=$(gh attestation verify --help 2>&1) || true
+        case "$help" in *--source-ref*) ;; *) gh_too_old ;; esac
+        case "$help" in *--deny-self-hosted-runners*) ;; *) gh_too_old ;; esac
         say "Checking the build attestation with gh"
         gh attestation verify "$tmp/$archive" --repo "$REPO" \
             --cert-identity "${WORKFLOW}@refs/tags/${version}" \
@@ -167,7 +183,9 @@ main() {
         [0-9]*.[0-9]*.[0-9]*) version="v$version" ;;
         *) fail "not a version: '$version'; pass one such as v0.1.0" ;;
     esac
-    if printf '%s' "$version" | grep -q '[^0-9A-Za-z.+-]'; then
+    # Only these characters, checked with a sentinel so a trailing newline,
+    # which $(...) would drop, counts too.
+    if [ "$(printf '%s/' "$version" | tr -d '0-9A-Za-z.+-')" != / ]; then
         fail "not a version: '$version'"
     fi
 
