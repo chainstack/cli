@@ -1,0 +1,26 @@
+package cli
+
+import "time"
+
+// SetNodeWaitInterval shortens how often nodes create --wait reads the node,
+// for tests, and returns a func that puts it back.
+func SetNodeWaitInterval(d time.Duration) func() {
+	old := nodeWaitInterval
+	nodeWaitInterval = d
+	return func() { nodeWaitInterval = old }
+}
+
+// SetCreateSettle shortens how long and how often nodes create looks for its
+// node after an unconfirmed create, for tests, and returns a func that puts
+// them back.
+func SetCreateSettle(timeout, interval time.Duration) func() {
+	oldTimeout, oldInterval := createSettleTimeout, createSettleInterval
+	createSettleTimeout, createSettleInterval = timeout, interval
+	return func() { createSettleTimeout, createSettleInterval = oldTimeout, oldInterval }
+}
+
+// DetectAgent exposes detectAgent to the tests.
+var DetectAgent = detectAgent
+
+// Interrupted exposes interrupted to the tests.
+var Interrupted = interrupted

@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to chainstack are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0, a field is never
+renamed or removed from the JSON output, and an exit code never changes meaning, without a
+new major version.
+
+## [Unreleased]
+
+The first release of chainstack, the command-line interface for the Chainstack Platform.
+
+### Added
+
+- `auth login`, `logout` and `status` (alias `whoami`): an API key from the console, checked
+  and stored in `~/.config/chainstack/config.yaml` (mode 0600), or `CHAINSTACK_API_KEY`.
+  Every command warns when `CHAINSTACK_API_KEY` overrides a different stored key.
+- `nodes list`, `get`, `create`, `update` and `delete`. `create --network ethereum-mainnet`
+  makes a Global Node; `--wait` waits until it's running; `--reuse-existing` makes running
+  the same create again safe. Deleting a node created in the console, rather than with an
+  API key, needs `--allow-console-created` outside a terminal.
+- `projects list`, `get`, `create`, `update` and `delete`.
+- `deployment-options list`: what the organization can deploy, by network.
+- `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
+  about what a change opens or closes.
+- Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
+  `--fields` to pick fields. Every list returns all rows; `--limit` caps them.
+- Errors as one JSON line on stderr with JSON output, each with a code and a hint; exit
+  codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
+  4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
+  SIGTERM, saying whether a write that was sent may have been made).
+- `--dry-run` on every write; confirmation before every delete and deactivation.
+- Creates and renames refuse a name already in use — a node's in its project, a project's,
+  an access rule's value on its node. `--reuse-existing` returns the existing one from a
+  create; `--allow-duplicate` goes ahead anyway.
+- `show` as an alias of every `get`; `chainstack --version`.
+- A network name that matches nothing gets the close names, in `deployment-options list
+  --network` and `nodes create --network`.
+- Shell completion for bash, zsh and fish.
+- No separate analytics: each request's `User-Agent` names the version, OS, the command and,
+  when one is detected, the AI agent running it, and a `Chainstack-Invocation-Id` header
+  groups one run's requests.
+- Installers for Linux, macOS and Windows that check the checksum, and the Sigstore
+  signature or GitHub build attestation when cosign or the GitHub CLI is installed.
