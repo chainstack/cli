@@ -95,9 +95,12 @@ try {
 
     function Test-Output([string]$Label, [int]$Want, [string]$Text, [int]$Code, [string]$OutFile) {
         $out = Get-Content -Raw -LiteralPath $OutFile
+        # PowerShell 7 wraps a long error message, with a "|" margin on each
+        # continuation line; the text is matched with those wraps undone.
+        $flat = $out -replace '\r?\n[ \t]*(\|[ \t]*)?', ' '
         $result = 'ok'
         if ($Code -ne $Want) { $result = "FAIL: exit $Code, want $Want" }
-        elseif (-not $out.Contains($Text)) { $result = "FAIL: no `"$Text`" in the output" }
+        elseif (-not $flat.Contains($Text)) { $result = "FAIL: no `"$Text`" in the output" }
         Write-Host ('{0,-3} {1,-66} {2}' -f $script:n, $Label, $result)
         if ($result -ne 'ok') {
             $script:fails++
