@@ -40,5 +40,6 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - No separate analytics: each request's `User-Agent` names the version, OS, the command and,
   when one is detected, the AI agent running it, and a `Chainstack-Invocation-Id` header
   groups one run's requests.
-- Installers for Linux, macOS and Windows that check the checksum, and the Sigstore
-  signature or GitHub build attestation when cosign or the GitHub CLI is installed.
+- Installers for Linux, macOS and Windows that download over HTTPS only and check the
+  checksum, and the Sigstore signature or GitHub build attestation when cosign or the
+  GitHub CLI is installed.

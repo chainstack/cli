@@ -13,21 +13,21 @@ contract.
 macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chainstack/cli/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/chainstack/cli/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.ps1 | iex
 ```
 
 The installers put `chainstack` in `~/.local/bin` (Windows:
-`%LOCALAPPDATA%\Programs\chainstack`). They always check the download's checksum, and
-check its signature when [cosign](https://docs.sigstore.dev) is installed, or its build
-attestation when the [GitHub CLI](https://cli.github.com) is installed and logged in. Set
-`CHAINSTACK_REQUIRE_SIGNATURE=1` to fail unless the signature is checked. Pass a version
-to install that one: `sh -s -- v0.1.0`.
+`%LOCALAPPDATA%\Programs\chainstack`). They download over HTTPS only and always check the
+download's checksum. They also check its signature when [cosign](https://docs.sigstore.dev)
+is installed, or its build attestation when the [GitHub CLI](https://cli.github.com) is
+installed and logged in. Set `CHAINSTACK_REQUIRE_SIGNATURE=1` to fail unless the signature
+is checked. Pass a version to install that one: `sh -s -- v0.1.0`.
 
 Or download an archive for your platform from
 [Releases](https://github.com/chainstack/cli/releases), and [verify it](#verify-a-release).
@@ -88,10 +88,14 @@ VERSION=v0.1.0
 cosign verify-blob checksums.txt \
   --bundle checksums.txt.sigstore.json \
   --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository chainstack/cli \
+  --certificate-github-workflow-trigger push
 sha256sum --ignore-missing -c checksums.txt     # macOS: shasum -a 256 --ignore-missing -c checksums.txt
 
-gh attestation verify chainstack_${VERSION#v}_linux_amd64.tar.gz --repo chainstack/cli
+gh attestation verify chainstack_${VERSION#v}_linux_amd64.tar.gz --repo chainstack/cli \
+  --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \
+  --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 ```
 
 Each archive also has an SPDX SBOM (`<archive>.sbom.json`).
