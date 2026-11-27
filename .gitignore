@@ -3,3 +3,5 @@
 *.test
 *.out
 .DS_Store
+# Written by GoReleaser before a release.
+THIRD_PARTY_LICENSES.txt

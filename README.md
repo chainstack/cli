@@ -29,8 +29,17 @@ is installed, or its build attestation when the [GitHub CLI](https://cli.github.
 installed and logged in. Set `CHAINSTACK_REQUIRE_SIGNATURE=1` to fail unless the signature
 is checked. Pass a version to install that one: `sh -s -- v0.1.0`.
 
-Or download an archive for your platform from
-[Releases](https://github.com/chainstack/cli/releases), and [verify it](#verify-a-release).
+Or download from [Releases](https://github.com/chainstack/cli/releases), and
+[verify it](#verify-a-release):
+
+- macOS: `chainstack_<version>_macOS_universal.tar.gz`, one binary for Apple silicon and
+  Intel Macs.
+- Linux: a package, as in `sudo apt install ./chainstack_<version>_linux_x86_64.deb`,
+  `sudo dnf install ./…rpm` or `sudo pacman -U ./…pkg.tar.zst`; or the `.tar.gz`.
+- Windows: `chainstack_<version>_windows_x86_64.zip`.
+
+Each archive holds only the `chainstack` binary. Third-party licenses are in
+`THIRD_PARTY_LICENSES.txt`, beside them.
 
 ## Quick start
 
@@ -81,7 +90,8 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive has a GitHub build attestation.
+and each archive and package has a GitHub build attestation. Download the files into one
+folder and run, in it:
 
 ```sh
 VERSION=v0.1.0
@@ -91,12 +101,16 @@ cosign verify-blob checksums.txt \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-github-workflow-repository chainstack/cli \
   --certificate-github-workflow-trigger push
-sha256sum --ignore-missing -c checksums.txt     # macOS: shasum -a 256 --ignore-missing -c checksums.txt
+sha256sum --ignore-missing -c checksums.txt          # Linux
+shasum -a 256 --ignore-missing -c checksums.txt      # macOS
 
-gh attestation verify chainstack_${VERSION#v}_linux_amd64.tar.gz --repo chainstack/cli \
+gh attestation verify chainstack_${VERSION#v}_linux_x86_64.tar.gz --repo chainstack/cli \
   --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \
   --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 ```
+
+The checksum line names your file followed by `OK`. On macOS use `shasum`: Apple's
+`sha256sum` prints nothing and still succeeds when the file isn't there.
 
 Each archive also has an SPDX SBOM (`<archive>.sbom.json`).
 

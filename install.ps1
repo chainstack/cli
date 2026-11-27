@@ -138,9 +138,9 @@ param(
 
     $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     switch ($cpu) {
-        'AMD64' { $arch = 'amd64' }
+        'AMD64' { $arch = 'x86_64' }
         'ARM64' { $arch = 'arm64' }
-        default { Fail "unsupported CPU: $cpu; chainstack is built for amd64 and arm64" }
+        default { Fail "unsupported CPU: $cpu; chainstack is built for x86_64 and arm64" }
     }
 
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("chainstack-" + [Guid]::NewGuid())
@@ -163,7 +163,7 @@ param(
         $sumsPath = Join-Path $tmp 'checksums.txt'
         $bundlePath = Join-Path $tmp 'checksums.txt.sigstore.json'
 
-        Write-Host "Downloading chainstack $Version for windows/$arch"
+        Write-Host "Downloading chainstack $Version for Windows/$arch"
         Save-Url "$base/$archive" $archivePath -AllowHttp:$PlainHttp | Out-Null
         Save-Url "$base/checksums.txt" $sumsPath -AllowHttp:$PlainHttp | Out-Null
         $haveBundle = Save-Url "$base/checksums.txt.sigstore.json" $bundlePath -Optional -AllowHttp:$PlainHttp

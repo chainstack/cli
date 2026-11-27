@@ -53,7 +53,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
-      - name: Check all six binaries were built
+          # The release notes show the attestation check only once there is one.
+          CHAINSTACK_REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+      - name: Check all seven binaries were built
         run: .github/scripts/check-go-version.sh dist
       # Build attestations need a public repository on GitHub's Team plan.
       - name: Attest the build
@@ -63,6 +65,9 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
             dist/checksums.txt
       - name: Note a skipped attestation
         if: github.event.repository.visibility != 'public'
