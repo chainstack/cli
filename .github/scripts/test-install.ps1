@@ -20,7 +20,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("install-test-" + [Guid]::NewGuid(
 [IO.Directory]::CreateDirectory($work) | Out-Null
 
 $version = 'v0.0.1-test'
-$archive = 'chainstack_0.0.1-test_windows_amd64.zip'
+$archive = 'chainstack_0.0.1-test_Windows_x86_64.zip'
 $files = Join-Path $work "srv\$version"
 [IO.Directory]::CreateDirectory($files) | Out-Null
 

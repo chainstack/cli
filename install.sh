@@ -45,8 +45,8 @@ esac
 
 detect_os() {
     case "$(uname -s)" in
-        Linux) echo linux ;;
-        Darwin) echo darwin ;;
+        Linux) echo Linux ;;
+        Darwin) echo macOS ;;
         MINGW* | MSYS* | CYGWIN*) fail "on Windows, use install.ps1 in PowerShell" ;;
         *) fail "unsupported OS: $(uname -s); download a release from https://github.com/${REPO}/releases" ;;
     esac
@@ -54,9 +54,9 @@ detect_os() {
 
 detect_arch() {
     case "$(uname -m)" in
-        x86_64 | amd64) echo amd64 ;;
+        x86_64 | amd64) echo x86_64 ;;
         aarch64 | arm64) echo arm64 ;;
-        *) fail "unsupported CPU: $(uname -m); chainstack is built for amd64 and arm64" ;;
+        *) fail "unsupported CPU: $(uname -m); chainstack is built for x86_64 and arm64" ;;
     esac
 }
 

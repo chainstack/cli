@@ -7,6 +7,7 @@ project_name: chainstack
 before:
   hooks:
     - go mod verify
+    - .github/scripts/third-party-licenses.sh THIRD_PARTY_LICENSES.txt
 
 builds:
   - id: chainstack
@@ -33,15 +34,19 @@ builds:
 archives:
   - id: chainstack
     ids: [chainstack]
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Proper names, as people know them: macOS, Linux, Windows; x86_64, arm64.
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_
+      {{- if eq .Os "darwin" }}macOS{{ else }}{{ title .Os }}{{ end }}_
+      {{- if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}
     formats: [tar.gz]
     format_overrides:
       - goos: windows
         formats: [zip]
+    # Only the binary, so unpacking puts chainstack next to the archive
+    # rather than in a folder. Third-party licenses ship beside the archives.
     files:
-      - LICENSE
-      - README.md
-      - CHANGELOG.md
+      - none*
 
 # One SPDX SBOM per archive, made by syft.
 sboms:
@@ -55,6 +60,8 @@ sboms:
 checksum:
   name_template: checksums.txt
   algorithm: sha256
+  extra_files:
+    - glob: ./THIRD_PARTY_LICENSES.txt
 
 # checksums.txt is signed keylessly with Sigstore, by the release workflow's
 # GitHub identity: checksums.txt.sigstore.json holds the signature and its
@@ -85,6 +92,8 @@ release:
   # A person checks the draft and publishes it.
   draft: true
   replace_existing_draft: true
+  extra_files:
+    - glob: ./THIRD_PARTY_LICENSES.txt
   prerelease: auto
   footer: |
     ## Verify

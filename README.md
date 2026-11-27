@@ -93,7 +93,7 @@ cosign verify-blob checksums.txt \
   --certificate-github-workflow-trigger push
 sha256sum --ignore-missing -c checksums.txt     # macOS: shasum -a 256 --ignore-missing -c checksums.txt
 
-gh attestation verify chainstack_${VERSION#v}_linux_amd64.tar.gz --repo chainstack/cli \
+gh attestation verify chainstack_${VERSION#v}_Linux_x86_64.tar.gz --repo chainstack/cli \
   --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \
   --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 ```
