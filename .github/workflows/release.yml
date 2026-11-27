@@ -65,6 +65,9 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
             dist/checksums.txt
       - name: Note a skipped attestation
         if: github.event.repository.visibility != 'public'

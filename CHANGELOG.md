@@ -45,4 +45,5 @@ The first release of chainstack, the command-line interface for the Chainstack P
   GitHub CLI is installed.
 - Release files named for the systems they're for (`macOS_universal`, `linux_x86_64`,
   `windows_arm64` and so on), each archive holding only the binary, and `.deb`, `.rpm` and
-  Arch Linux packages.
+  Arch Linux packages. The installers fetch these names, so they can't install
+  v1.0.0-rc.1, which had the old ones; download that from its release page.
