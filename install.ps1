@@ -157,7 +157,7 @@ param(
             Fail "not a version: '$Version'; pass one such as v0.1.0"
         }
 
-        $archive = "chainstack_$($Version.Substring(1))_Windows_$arch.zip"
+        $archive = "chainstack_$($Version.Substring(1))_windows_$arch.zip"
         $base = "$DownloadUrl/$Version"
         $archivePath = Join-Path $tmp $archive
         $sumsPath = Join-Path $tmp 'checksums.txt'

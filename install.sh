@@ -45,7 +45,7 @@ esac
 
 detect_os() {
     case "$(uname -s)" in
-        Linux) echo Linux ;;
+        Linux) echo linux ;;
         Darwin) echo macOS ;;
         MINGW* | MSYS* | CYGWIN*) fail "on Windows, use install.ps1 in PowerShell" ;;
         *) fail "unsupported OS: $(uname -s); download a release from https://github.com/${REPO}/releases" ;;
@@ -189,6 +189,8 @@ main() {
         fail "not a version: '$version'"
     fi
 
+    # One universal binary serves both kinds of Mac.
+    [ "$os" = macOS ] && arch=universal
     archive="chainstack_${version#v}_${os}_${arch}.tar.gz"
     base="${DOWNLOAD_URL}/${version}"
 

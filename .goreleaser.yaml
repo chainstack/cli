@@ -31,14 +31,25 @@ builds:
       post:
         - cmd: .github/scripts/check-go-version.sh "{{ .Path }}"
 
+# One macOS binary for both Apple silicon and Intel Macs, so Mac users have
+# nothing to choose.
+universal_binaries:
+  - id: chainstack
+    ids: [chainstack]
+    replace: true
+    name_template: chainstack
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
 archives:
   - id: chainstack
     ids: [chainstack]
-    # Proper names, as people know them: macOS, Linux, Windows; x86_64, arm64.
+    # Names people know: macOS, as Apple writes it, and linux and windows as gh
+    # writes them; x86_64 and arm64 rather than amd64 and arm64, which differ by
+    # one letter; universal for the one macOS binary.
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_
-      {{- if eq .Os "darwin" }}macOS{{ else }}{{ title .Os }}{{ end }}_
-      {{- if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}
+      {{- if eq .Os "darwin" }}macOS{{ else }}{{ .Os }}{{ end }}_
+      {{- if eq .Arch "all" }}universal{{ else if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}
     formats: [tar.gz]
     format_overrides:
       - goos: windows
@@ -47,6 +58,30 @@ archives:
     # rather than in a folder. Third-party licenses ship beside the archives.
     files:
       - none*
+
+# Linux packages, so installing is one apt, dnf or pacman command, with
+# chainstack in /usr/bin.
+nfpms:
+  - id: packages
+    ids: [chainstack]
+    package_name: chainstack
+    file_name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_linux_
+      {{- if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}
+    vendor: Chainstack
+    homepage: https://github.com/chainstack/cli
+    maintainer: Chainstack <support@chainstack.com>
+    description: The command-line interface for the Chainstack Platform.
+    license: Apache-2.0
+    formats: [deb, rpm, archlinux]
+    bindir: /usr/bin
+    contents:
+      - src: LICENSE
+        dst: /usr/share/licenses/chainstack/LICENSE
+      - src: THIRD_PARTY_LICENSES.txt
+        dst: /usr/share/licenses/chainstack/THIRD_PARTY_LICENSES.txt
+    archlinux:
+      packager: Chainstack <support@chainstack.com>
 
 # One SPDX SBOM per archive, made by syft.
 sboms:
@@ -76,37 +111,51 @@ signs:
 snapshot:
   version_template: "{{ incpatch .Version }}-dev+{{ .ShortCommit }}"
 
+# The release notes point to CHANGELOG.md rather than list commits.
 changelog:
-  use: git
-  sort: asc
-  filters:
-    exclude:
-      - "^ci:"
-      - "^test:"
-      - "^chore:"
+  disable: true
 
 release:
   github:
     owner: chainstack
     name: cli
+  name_template: "chainstack {{ .Tag }}"
   # A person checks the draft and publishes it.
   draft: true
   replace_existing_draft: true
   extra_files:
     - glob: ./THIRD_PARTY_LICENSES.txt
   prerelease: auto
+  header: |
+    {{ if .Prerelease }}A release candidate of `chainstack`, for testing before the release.{{ else }}`chainstack`, the command-line interface for the Chainstack Platform.{{ end }} What's in it: [CHANGELOG.md](https://github.com/chainstack/cli/blob/{{ .Tag }}/CHANGELOG.md).
+
+    ## Install
+
+    - **macOS:** `chainstack_{{ .Version }}_macOS_universal.tar.gz`, for Apple silicon and Intel Macs.
+    - **Linux:** the package for your system, as in `sudo apt install ./chainstack_{{ .Version }}_linux_x86_64.deb`, `sudo dnf install ./chainstack_{{ .Version }}_linux_x86_64.rpm` or `sudo pacman -U ./chainstack_{{ .Version }}_linux_x86_64.pkg.tar.zst`; or the `.tar.gz`.
+    - **Windows:** `chainstack_{{ .Version }}_windows_x86_64.zip`.
+
+    Each archive holds only the `chainstack` binary. On ARM Linux or Windows, use the `arm64` file.
   footer: |
     ## Verify
 
+    Download the file you want, `checksums.txt` and `checksums.txt.sigstore.json` into one folder, then run, in that folder:
+
     ```sh
+    sha256sum --ignore-missing -c checksums.txt     # older macOS: shasum -a 256 --ignore-missing -c checksums.txt
     cosign verify-blob checksums.txt \
       --bundle checksums.txt.sigstore.json \
       --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com \
       --certificate-github-workflow-repository chainstack/cli \
       --certificate-github-workflow-trigger push
-    sha256sum --ignore-missing -c checksums.txt
+    ```
+    {{ if eq (index .Env "CHAINSTACK_REPO_VISIBILITY") "public" }}
+    Each archive also has a GitHub build attestation:
+
+    ```sh
     gh attestation verify <archive> --repo chainstack/cli \
       --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
       --source-ref "refs/tags/{{ .Tag }}" --deny-self-hosted-runners
     ```
+    {{ end }}

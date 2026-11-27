@@ -21,7 +21,7 @@ trap cleanup EXIT INT TERM
 
 version=v0.0.1-test
 case "$(uname -s)" in
-    Linux) os=Linux ;;
+    Linux) os=linux ;;
     Darwin) os=macOS ;;
     *) echo "test-install.sh runs on Linux and macOS" >&2 && exit 1 ;;
 esac
@@ -29,6 +29,7 @@ case "$(uname -m)" in
     x86_64 | amd64) arch=x86_64 ;;
     *) arch=arm64 ;;
 esac
+[ "$os" = macOS ] && arch=universal
 archive="chainstack_${version#v}_${os}_${arch}.tar.gz"
 
 # The release as a mirror serves it: <base>/<version>/<file>.

@@ -3,7 +3,8 @@
 #
 # Fails unless the chainstack binary at PATH, or every one in the directory
 # PATH, was built with the Go version go.mod names; a directory must hold all
-# six. Releases need Go 1.26.10 or later, which drops certificate chains
+# seven: six platform builds and the universal macOS binary made from two of
+# them. Releases need Go 1.26.10 or later, which drops certificate chains
 # through distrusted intermediates; go.mod sets the floor. GoReleaser runs it
 # on each binary as it's built, before anything is uploaded.
 set -eu
@@ -30,7 +31,7 @@ while IFS= read -r bin; do
   found=$((found + 1))
   check "$bin"
 done <"$list"
-if [ "$found" -ne 6 ]; then
-  echo "found $found binaries, want 6" >&2
+if [ "$found" -ne 7 ]; then
+  echo "found $found binaries, want 7" >&2
   exit 1
 fi
