@@ -90,7 +90,8 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive has a GitHub build attestation.
+and each archive and package has a GitHub build attestation. Download the files into one
+folder and run, in it:
 
 ```sh
 VERSION=v0.1.0
@@ -100,12 +101,16 @@ cosign verify-blob checksums.txt \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-github-workflow-repository chainstack/cli \
   --certificate-github-workflow-trigger push
-sha256sum --ignore-missing -c checksums.txt     # macOS: shasum -a 256 --ignore-missing -c checksums.txt
+sha256sum --ignore-missing -c checksums.txt          # Linux
+shasum -a 256 --ignore-missing -c checksums.txt      # macOS
 
 gh attestation verify chainstack_${VERSION#v}_linux_x86_64.tar.gz --repo chainstack/cli \
   --cert-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \
   --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 ```
+
+The checksum line names your file followed by `OK`. On macOS use `shasum`: Apple's
+`sha256sum` prints nothing and still succeeds when the file isn't there.
 
 Each archive also has an SPDX SBOM (`<archive>.sbom.json`).
 

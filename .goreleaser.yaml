@@ -139,19 +139,22 @@ release:
   footer: |
     ## Verify
 
-    Download the file you want, `checksums.txt` and `checksums.txt.sigstore.json` into one folder, then run, in that folder:
+    Download the file you want, `checksums.txt` and `checksums.txt.sigstore.json` into one folder. Then, in that folder, check that `checksums.txt` was signed by this release's workflow, and that your file matches it:
 
     ```sh
-    sha256sum --ignore-missing -c checksums.txt     # older macOS: shasum -a 256 --ignore-missing -c checksums.txt
     cosign verify-blob checksums.txt \
       --bundle checksums.txt.sigstore.json \
       --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/{{ .Tag }}" \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com \
       --certificate-github-workflow-repository chainstack/cli \
       --certificate-github-workflow-trigger push
+    sha256sum --ignore-missing -c checksums.txt          # Linux
+    shasum -a 256 --ignore-missing -c checksums.txt      # macOS
     ```
+
+    cosign prints `Verified OK`, and the checksum line names your file followed by `OK`. On macOS use `shasum`: Apple's `sha256sum` prints nothing and still succeeds when the file isn't there.
     {{ if eq (index .Env "CHAINSTACK_REPO_VISIBILITY") "public" }}
-    Each archive also has a GitHub build attestation:
+    Each archive and package also has a GitHub build attestation:
 
     ```sh
     gh attestation verify <archive> --repo chainstack/cli \
