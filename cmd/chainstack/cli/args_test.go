@@ -159,6 +159,13 @@ func TestErrors_NeverRepeatAKeyTypedInTheWrongPlace(t *testing.T) {
 		{"nodes", "delete", "ND-1", "--fields", key, "--json"},
 		{"projects", "list", "--fields", "id," + key, "--json"},
 		{"projects", "get", "PR-1", "--fields", key, "--json"},
+		{"projects", "list", "--context", key, "--json"},
+		{"nodes", "list", "--type", key, "--json"},
+		{"nodes", "list", "--archive", key, "--json"},
+		{"nodes", "list", "--order-by", key, "--json"},
+		{"access-rules", "list", "ND-1", "--type", key, "--json"},
+		{"access-rules", "create", "ND-1", "--type", key, "--value", "203.0.113.4", "--dry-run", "--json"},
+		{"access-rules", "update", "ND-1", "NAR-1", "--status", key, "--dry-run", "--json"},
 	} {
 		h := newHarness(t, api.URL)
 		h.env["CHAINSTACK_API_KEY"] = goodKey
@@ -167,6 +174,17 @@ func TestErrors_NeverRepeatAKeyTypedInTheWrongPlace(t *testing.T) {
 
 		assert.Equal(t, 1, res.code, "%v: %s", args, res.err)
 		assert.NotContains(t, res.out+res.err, key, "%v", args)
+	}
+
+	for _, env := range []string{"CHAINSTACK_CONTEXT", "CHAINSTACK_API_URL"} {
+		t.Run(env, func(t *testing.T) {
+			h := newHarness(t, api.URL)
+			h.env["CHAINSTACK_API_KEY"] = goodKey
+			h.env[env] = key
+			res := h.run("projects", "list", "--json")
+			assert.Equal(t, 1, res.code, res.err)
+			assert.NotContains(t, res.out+res.err, key)
+		})
 	}
 
 	t.Run("CHAINSTACK_OUTPUT", func(t *testing.T) {

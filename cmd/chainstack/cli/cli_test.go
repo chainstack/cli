@@ -361,7 +361,7 @@ func TestLogin_StoresNoAPIURL(t *testing.T) {
 	requests := api.requests
 	res = h.run("auth", "login", "--api-key", goodKey)
 	assert.Equal(t, 1, res.code)
-	assert.Equal(t, `CHAINSTACK_API_URL "api.chainstack.com" isn't an http or https URL`, errorOf(t, res.err)["message"])
+	assert.Equal(t, "CHAINSTACK_API_URL isn't an http or https URL", errorOf(t, res.err)["message"])
 	assert.Equal(t, requests, api.requests)
 }
 

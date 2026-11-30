@@ -64,7 +64,10 @@ Every command has `--help`, with its fields, flags and examples.
   `-o json|yaml|table|markdown` picks one; `--json` is short for `-o json`, and gets JSON
   even in a terminal; `--fields id,name` keeps only those fields.
 - **Errors:** with JSON or YAML output, stderr is JSON lines: `{"warning"}`, `{"error"}`
-  and, with `--verbose`, `{"request"}` objects.
+  and, with `--verbose`, `{"request"}` objects. An error never repeats what was typed, in
+  case it's an API key in the wrong place: it names the flag, never its value.
+- **Ids:** pass them as chainstack prints them. An id has only letters, digits and `-`;
+  anything else is refused with exit 1 before any request.
 - **Exit codes:** 0 success; 1 fix the command or its input; 2 a transient or server
   error, safe to retry for reads; 4 a missing or rejected API key; 130 interrupted by
   Ctrl-C (a shell shows 143 after a SIGTERM). After 2 or 130, a write's error says

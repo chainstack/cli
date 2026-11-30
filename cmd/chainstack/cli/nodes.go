@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -446,7 +445,7 @@ func checkNodeKind(kind string) error {
 	case "", "global", "dedicated":
 		return nil
 	}
-	return chainstack.Invalid(fmt.Sprintf("--type must be global or dedicated, not %q", kind),
+	return chainstack.Invalid("--type must be global or dedicated",
 		"Pass --type global for Global Nodes, --type dedicated for Dedicated Nodes, or leave it out.")
 }
 
@@ -458,7 +457,7 @@ func archiveFilter(value string) (string, error) {
 	case "true", "false":
 		return v, nil
 	}
-	return "", chainstack.Invalid(fmt.Sprintf("--archive must be true or false, not %q", value),
+	return "", chainstack.Invalid("--archive must be true or false",
 		"Pass --archive true for archive nodes, --archive false for full nodes, or leave it out.")
 }
 
@@ -467,7 +466,7 @@ func checkNodeOrder(orderBy string) error {
 	case "", "name", "created_at":
 		return nil
 	}
-	return chainstack.Invalid(fmt.Sprintf("--order-by must be name or created_at, not %q", orderBy),
+	return chainstack.Invalid("--order-by must be name or created_at",
 		"Pass name or created_at, with a leading - to reverse, as in -created_at.")
 }
 

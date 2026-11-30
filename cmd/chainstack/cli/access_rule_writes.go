@@ -846,7 +846,7 @@ func oneOf(flag, value string, values ...string) (string, error) {
 			return value, nil
 		}
 	}
-	return "", chainstack.Invalid(fmt.Sprintf("%s must be %s, not %q", flag, strings.Join(values, " or "), value),
+	return "", chainstack.Invalid(fmt.Sprintf("%s must be %s", flag, strings.Join(values, " or ")),
 		fmt.Sprintf("Pass %s %s.", flag, strings.Join(values, " or ")))
 }
 

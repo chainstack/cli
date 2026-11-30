@@ -127,8 +127,9 @@ func FromAPI(err error) *Error {
 	var unsafe *cloudapi.UnsafePathError
 	if errors.As(err, &unsafe) {
 		return &Error{
-			Code: CodeInvalid, Message: "an id would change the request's path, so nothing was sent",
-			Hint: "Pass an id as chainstack lists it: only letters, digits and -.", Exit: ExitInvalid, Err: err,
+			Code: CodeInvalid, Message: "the request's path has an escaped / or \\, or a . or .. segment, so nothing was sent",
+			Hint: "Pass ids as chainstack lists them, only letters, digits and -, and check CHAINSTACK_API_URL.",
+			Exit: ExitInvalid, Err: err,
 		}
 	}
 	var redirect *cloudapi.RedirectError

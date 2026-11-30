@@ -103,6 +103,9 @@ func (a *app) runAccessRulesList(cmd *cobra.Command, nodeID string, opts *access
 	if err := cleanID("node", "chainstack nodes list", &nodeID); err != nil {
 		return err
 	}
+	if err := checkRuleFilter(&opts.filter); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err
@@ -172,4 +175,22 @@ func accessRulesError(err error, current chainstack.Context) *chainstack.Error {
 		e.Hint = "Access rules are available only on Global Nodes, and the organization's plan must include them."
 	}
 	return e
+}
+
+// checkRuleFilter checks --type and --status before they're sent as a query:
+// a value that isn't one of them would only match nothing, and may be an API
+// key typed in the wrong place.
+func checkRuleFilter(filter *cloudapi.AccessRuleFilter) error {
+	var err error
+	if strings.TrimSpace(filter.Type) != "" {
+		if filter.Type, err = oneOf("--type", filter.Type, "ip", "origin"); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(filter.Status) != "" {
+		if filter.Status, err = oneOf("--status", filter.Status, ruleActivated, ruleDeactivated); err != nil {
+			return err
+		}
+	}
+	return nil
 }

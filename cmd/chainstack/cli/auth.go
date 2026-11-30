@@ -375,7 +375,7 @@ func apiError(err error, current chainstack.Context) *chainstack.Error {
 func checkAPIURL(apiURL string) error {
 	u, err := url.Parse(apiURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return chainstack.Invalid(fmt.Sprintf("CHAINSTACK_API_URL %q isn't an http or https URL", apiURL),
+		return chainstack.Invalid("CHAINSTACK_API_URL isn't an http or https URL",
 			"Set it to a URL like "+chainstack.DefaultAPIURL+", or unset it to use that one.")
 	}
 	return nil

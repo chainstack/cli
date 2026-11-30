@@ -260,8 +260,8 @@ func TestAccessRulesCreate_Checks(t *testing.T) {
 		args          []string
 		code, message string
 	}{
-		{[]string{"ND-1", "--value", "1.2.3.4"}, "invalid", `--type must be ip or origin, not ""`},
-		{[]string{"ND-1", "--type", "cidr", "--value", "1.2.3.0/24"}, "invalid", `--type must be ip or origin, not "cidr"`},
+		{[]string{"ND-1", "--value", "1.2.3.4"}, "invalid", "--type must be ip or origin"},
+		{[]string{"ND-1", "--type", "cidr", "--value", "1.2.3.0/24"}, "invalid", "--type must be ip or origin"},
 		{[]string{"ND-1", "--type", "ip"}, "invalid", "--value is required"},
 		{[]string{"ND-1", "--type", "ip", "--value", "  "}, "invalid", "--value is required"},
 		{[]string{"..", "--type", "ip", "--value", "1.2.3.4"}, "invalid", "the node id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
@@ -415,7 +415,7 @@ func TestAccessRulesUpdate(t *testing.T) {
 		code, message string
 	}{
 		{[]string{"NAR-1"}, "invalid", "nothing to change"},
-		{[]string{"NAR-1", "--status", "on"}, "invalid", `--status must be activated or deactivated, not "on"`},
+		{[]string{"NAR-1", "--status", "on"}, "invalid", "--status must be activated or deactivated"},
 		{[]string{"NAR-1", "--value", ""}, "invalid", "--value can't be empty"},
 		{[]string{".", "--status", "activated"}, "invalid", "the rule id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
 		{[]string{"NAR-404", "--status", "activated"}, "not_found", "node ND-1 has no access rule NAR-404"},
