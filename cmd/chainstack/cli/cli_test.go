@@ -40,6 +40,9 @@ type fakeAPI struct {
 func newFakeAPI(t *testing.T, handler http.HandlerFunc) *fakeAPI {
 	t.Helper()
 	api := &fakeAPI{}
+	if handler != nil {
+		handler = withOrganization(handler)
+	}
 	if handler == nil {
 		handler = func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -62,6 +65,30 @@ func newFakeAPI(t *testing.T, handler http.HandlerFunc) *fakeAPI {
 	}))
 	t.Cleanup(api.Close)
 	return api
+}
+
+// withOrganization lets a test's own fake API leave GET /v2/organization/
+// out: a dry run reads it to name the organization, and a handler that
+// answers 404 there gets a default organization instead. A handler that
+// serves the organization keeps its answer.
+func withOrganization(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != organizationPath {
+			handler(w, r)
+			return
+		}
+		rec := httptest.NewRecorder()
+		handler(rec, r)
+		if rec.Code == http.StatusNotFound {
+			_, _ = w.Write([]byte(`{"id":"RG-123456","name":"Acme"}`))
+			return
+		}
+		for key, values := range rec.Header() {
+			w.Header()[key] = values
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
+	}
 }
 
 type failingWriter struct{}

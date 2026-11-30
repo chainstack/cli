@@ -323,7 +323,7 @@ func TestNodesCreate_DryRun(t *testing.T) {
 
 	res := h.run(create("--dry-run")...)
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/","body":{"name":"eth-ci","project":"PR-1","blockchain":"BC-1","cloud":"CC-0016"}},
 		"checks":[
 			{"name":"project_exists","result":"pass","detail":"PR-1 is \"ci\""},
@@ -432,7 +432,7 @@ func TestNodesUpdate(t *testing.T) {
 
 	res = h.run("nodes", "update", "ND-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/","body":{"name":"x"}},
 		"checks":[{"name":"node_exists","result":"pass","detail":"ND-1 is \"eth-prod\""},
 			{"name":"duplicate","result":"pass","detail":"no other node in PR-1 is named \"x\""}]}`, res.out)

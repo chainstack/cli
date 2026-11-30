@@ -25,7 +25,7 @@ type writeOptions struct {
 
 func addDryRunFlag(cmd *cobra.Command, opts *writeOptions) {
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false,
-		"run the read-only checks and print the request, sending nothing (default: off)")
+		"run the read-only checks and print the request and the organization it would change, sending nothing (default: off)")
 }
 
 // addYesFlag is for the writes that ask before they run: deletes, and
@@ -62,14 +62,33 @@ func firstFailure(checks []check) error {
 
 // printDryRun prints what a write would send and its checks, then returns
 // the first failing check's error, so the exit code is the one the write
-// would have had. --fields doesn't apply: a dry run has its own shape.
-func (a *app) printDryRun(method, path string, body any, checks []check) error {
+// would have had. It names the organization the write would change, read as
+// auth status reads it, since the key decides it and a key from
+// CHAINSTACK_API_KEY can belong to another one than the stored key. --fields
+// doesn't apply: a dry run has its own shape.
+func (a *app) printDryRun(cmd *cobra.Command, method, path string, body any, checks []check) error {
+	_, current, err := a.currentContext()
+	if err != nil {
+		return err
+	}
+	org, err := a.client(current.APIURL, current.APIKey).GetOrganizationV2(cmd.Context())
+	if err != nil {
+		return apiError(err, current)
+	}
+	var o cloudapi.Organization
+	if json.Unmarshal(org, &o) != nil {
+		o = cloudapi.Organization{} // shown as null: the plan still stands
+	}
+	organization := chainstack.NewObject().Set("id", nonEmpty(o.ID)).Set("name", nonEmpty(o.Name))
 	request := chainstack.NewObject().Set("method", method).Set("path", path)
 	if body != nil {
 		request.Set("body", body)
 	}
 	results := make([]*chainstack.Object, 0, len(checks))
-	rows := []chainstack.Row{{Field: "request", Label: "REQUEST", Value: method + " " + path}}
+	rows := []chainstack.Row{
+		{Field: "organization", Label: "ORGANIZATION", Value: organizationLabel(org)},
+		{Field: "request", Label: "REQUEST", Value: method + " " + path},
+	}
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
@@ -81,7 +100,8 @@ func (a *app) printDryRun(method, path string, body any, checks []check) error {
 		results = append(results, chainstack.NewObject().Set("name", c.name).Set("result", c.result).Set("detail", c.detail))
 		rows = append(rows, chainstack.Row{Field: "checks", Label: "CHECK " + c.name, Value: c.result + ": " + c.detail})
 	}
-	plan := chainstack.NewObject().Set("dry_run", true).Set("request", request).Set("checks", results)
+	plan := chainstack.NewObject().Set("dry_run", true).Set("organization", organization).
+		Set("request", request).Set("checks", results)
 	printer := *a.printer()
 	printer.Fields = nil
 	if err := printer.Resource(plan, rows); err != nil {
@@ -279,4 +299,12 @@ func shellQuote(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// nonEmpty is s, or nil for an empty string, so JSON shows null.
+func nonEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }

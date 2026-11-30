@@ -326,7 +326,7 @@ func TestAccessRulesCreate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "create", "ND-1", "--type", "origin", "--value", "example.org", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/","body":{"type":"origin","value":"example.org"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 2 access rules, 1 activated"},
@@ -479,7 +479,7 @@ func TestAccessRulesUpdate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "update", "ND-1", "NAR-1", "--status", "activated", "--value", "b.com", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/access-rules/NAR-1/","body":{"value":"b.com","status":"activated"}},
 		"checks":[
 			{"name":"rule_exists","result":"pass","detail":"NAR-1 is origin a.com, deactivated"},
@@ -584,7 +584,7 @@ func TestAccessRulesSetStatus(t *testing.T) {
 
 	res := h.run("access-rules", "set-status", "ND-1", "--status", "activated", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/bulk-update-status/","body":{"status":"activated"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 3 access rules, 0 activated"},

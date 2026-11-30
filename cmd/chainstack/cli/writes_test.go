@@ -256,7 +256,7 @@ func TestProjectsCreate_DryRunSendsNothing(t *testing.T) {
 
 	res := h.run("projects", "create", "--name", "staging", "--dry-run", "--fields", "id")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/projects/","body":{"name":"staging"}},
 		"checks":[{"name":"duplicate","result":"pass","detail":"no project is named \"staging\""}]}`, res.out)
 
@@ -411,7 +411,7 @@ func TestProjectsUpdate(t *testing.T) {
 
 	res = h.run("projects", "update", "PR-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/projects/PR-1/","body":{"name":"x"}},
 		"checks":[{"name":"project_exists","result":"pass","detail":"PR-1 is \"production\""},
 			{"name":"duplicate","result":"pass","detail":"no other project is named \"x\""}]}`, res.out)
@@ -663,4 +663,31 @@ func TestProjectsDelete_ThePromptIsTerminalSafe(t *testing.T) {
 	assert.Equal(t, 1, res.code)
 	assert.Contains(t, res.err, "Delete project PR-1 (")
 	assert.False(t, strings.ContainsAny(res.err, "\x1b\x07\u202e"), "no raw control or bidi characters: %q", res.err)
+}
+
+func TestDryRun_NamesTheOrganization(t *testing.T) {
+	api := newProjectsAPI(t)
+
+	// The table says which organization the write would change, before the request
+	res := projectsHarness(t, api).run("projects", "create", "--name", "staging", "--dry-run", "-o", "table")
+	require.Equal(t, 0, res.code, res.err)
+	assert.Regexp(t, `^ORGANIZATION +Acme \(RG-123456\)\nREQUEST +POST /v2/projects/\n`, res.out)
+}
+
+func TestDryRun_FailsWhenTheOrganizationCantBeRead(t *testing.T) {
+	// A plan that can't say which organization it's for isn't printed
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == organizationPath {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+	})
+	h := newHarness(t, api.URL)
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+
+	res := h.run("projects", "create", "--name", "staging", "--dry-run")
+
+	assert.Equal(t, 2, res.code, res.err)
+	assert.Empty(t, res.out)
 }

@@ -73,8 +73,8 @@ Every command has `--help`, with its fields, flags and examples.
   `chainstack auth login --api-key-stdin`. Never pass it as an argument.
   `CHAINSTACK_API_KEY` wins over a stored key; if it's rejected, unset it and remove it
   from your shell profile.
-- **Writes:** `--dry-run` runs the checks and prints the request; deletes ask for
-  confirmation in a terminal and need `--yes` elsewhere.
+- **Writes:** `--dry-run` runs the checks and prints the request and the organization it
+  would change; deletes ask for confirmation in a terminal and need `--yes` elsewhere.
 - **Retries:** a create refuses a name already in use — a node's in its project, a
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same

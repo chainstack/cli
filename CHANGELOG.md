@@ -35,7 +35,8 @@ The first release of chainstack, the command-line interface for the Chainstack P
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
   SIGTERM, saying whether a write that was sent may have been made).
-- `--dry-run` on every write; confirmation before every delete and deactivation.
+- `--dry-run` on every write: the checks, the request, and the organization it would
+  change; confirmation before every delete and deactivation.
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
