@@ -46,6 +46,10 @@ param(
     function Fail([string]$Message) {
         throw "chainstack install: $Message"
     }
+    # Any other scheme, in any case, is refused before anything is downloaded.
+    if ($DownloadUrl -notmatch '^https?://') {
+        Fail 'CHAINSTACK_DOWNLOAD_URL must start with https:// or http://'
+    }
 
     # Anything but a clear yes or no is refused, so a typo can't turn the check off.
     switch -Regex ("$env:CHAINSTACK_REQUIRE_SIGNATURE".Trim().ToLowerInvariant()) {

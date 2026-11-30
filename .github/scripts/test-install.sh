@@ -146,6 +146,11 @@ rm "$files/checksums.txt.sigstore.json.location"
 
 c="$work/curl"
 run "an http:// mirror and no signature tools: refused" 1 "is plain http" "$c" CHAINSTACK_DOWNLOAD_URL="$http"
+run "an HTTP:// mirror counts as plain http" 1 "is plain http" "$c" CHAINSTACK_DOWNLOAD_URL="HTTP://${http#http://}"
+run "curl: an ftp:// mirror: refused before downloading" 1 "must start with https:// or http://" "$c" CHAINSTACK_DOWNLOAD_URL="ftp://localhost:21/x"
+if [ -n "$real_wget" ]; then
+    run "wget: an ftp:// mirror: refused before downloading" 1 "must start with https:// or http://" "$work/wget" CHAINSTACK_DOWNLOAD_URL="FTP://localhost:21/x"
+fi
 run "CHAINSTACK_REQUIRE_SIGNATURE=yes and no way to check: refused" 1 "CHAINSTACK_REQUIRE_SIGNATURE is set" "$c" CHAINSTACK_REQUIRE_SIGNATURE=yes
 run "CHAINSTACK_REQUIRE_SIGNATURE=maybe: refused" 1 "set it to 1 or 0" "$c" CHAINSTACK_REQUIRE_SIGNATURE=maybe
 run "CHAINSTACK_REQUIRE_SIGNATURE=0: checksum only" 0 "only the checksum is" "$c" CHAINSTACK_REQUIRE_SIGNATURE=0
@@ -157,7 +162,7 @@ run "the version without its v" 0 "Checksum OK" "$c" CHAINSTACK_VERSION="${versi
 run "not a version" 1 "not a version" "$c" CHAINSTACK_VERSION='latest; echo pwned'
 run "a version with a trailing newline" 1 "not a version" "$c" CHAINSTACK_VERSION="$version
 "
-run "a mirror that isn't http(s): refused" 1 "couldn't download" "$c" CHAINSTACK_DOWNLOAD_URL="file://$work/srv"
+run "a file:// mirror: refused before downloading" 1 "must start with https:// or http://" "$c" CHAINSTACK_DOWNLOAD_URL="file://$work/srv"
 
 cp "$files/$archive" "$work/archive.orig"
 printf 'tampered' >>"$files/$archive"

@@ -56,7 +56,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   groups one run's requests.
 - Installers for Linux, macOS and Windows that download over HTTPS only and check the
   checksum, and the Sigstore signature or GitHub build attestation when cosign or the
-  GitHub CLI is installed.
+  GitHub CLI is installed. A `CHAINSTACK_DOWNLOAD_URL` mirror must start with `https://`,
+  or `http://`, which then needs the signature; anything else is refused before any
+  download.
 - Release files named for the systems they're for (`macOS_universal`, `linux_x86_64`,
   `windows_arm64` and so on), each archive holding only the binary, and `.deb`, `.rpm` and
   Arch Linux packages. The installers fetch these names, so they can't install

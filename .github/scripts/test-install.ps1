@@ -185,6 +185,7 @@ if (`$ErrorActionPreference -ne `$before) { throw 'ErrorActionPreference changed
     Invoke-Case 'only the signature bundle redirects to http: refused' 1 'led to http://, not https' | Out-Null
     Remove-Item -LiteralPath $location
     Invoke-Case 'an http:// mirror and no signature tools: refused' 1 'is plain http' -Vars @{ CHAINSTACK_DOWNLOAD_URL = $http } | Out-Null
+    Invoke-Case 'an ftp:// mirror: refused before downloading' 1 'must start with https:// or http://' -Vars @{ CHAINSTACK_DOWNLOAD_URL = 'FTP://localhost:21/x' } | Out-Null
     Invoke-Case 'CHAINSTACK_REQUIRE_SIGNATURE=yes and no way to check: refused' 1 'CHAINSTACK_REQUIRE_SIGNATURE is set' -Vars @{ CHAINSTACK_REQUIRE_SIGNATURE = 'yes' } | Out-Null
     Invoke-Case 'CHAINSTACK_REQUIRE_SIGNATURE=maybe: refused' 1 'set it to 1 or 0' -Vars @{ CHAINSTACK_REQUIRE_SIGNATURE = 'maybe' } | Out-Null
     Invoke-Case 'cosign, but the release has no signature bundle: refused' 1 'which every release has' -Tools (Join-Path $work 'cosign') | Out-Null

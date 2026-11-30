@@ -64,10 +64,13 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 # Downloads are HTTPS only, unless CHAINSTACK_DOWNLOAD_URL names an http:// mirror.
 # A checksum fetched over plain http proves nothing, so such a mirror needs the
-# signature checked.
-case "$DOWNLOAD_URL" in
-    http://*) PROTO="=http,https" PLAIN_HTTP=1 ;;
-    *) PROTO="=https" PLAIN_HTTP=0 ;;
+# signature checked. Any other scheme, in any case, is refused before anything
+# is downloaded: wget fetches the first URL as it's given.
+scheme=$(printf '%s' "$DOWNLOAD_URL" | sed -n 's|^\([A-Za-z][A-Za-z0-9+.-]*\)://.*|\1|p' | tr '[:upper:]' '[:lower:]')
+case "$scheme" in
+    https) PROTO="=https" PLAIN_HTTP=0 ;;
+    http) PROTO="=http,https" PLAIN_HTTP=1 ;;
+    *) fail "CHAINSTACK_DOWNLOAD_URL must start with https:// or http://" ;;
 esac
 
 # download URL FILE [optional]: with "optional", a missing file isn't an error
