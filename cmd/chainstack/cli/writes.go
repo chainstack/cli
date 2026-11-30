@@ -63,30 +63,36 @@ func firstFailure(checks []check) error {
 // printDryRun prints what a write would send and its checks, then returns
 // the first failing check's error, so the exit code is the one the write
 // would have had. It names the organization the write would change, read as
-// auth status reads it, since the key decides it and a key from
-// CHAINSTACK_API_KEY can belong to another one than the stored key. --fields
-// doesn't apply: a dry run has its own shape.
-func (a *app) printDryRun(cmd *cobra.Command, method, path string, body any, checks []check) error {
-	_, current, err := a.currentContext()
-	if err != nil {
-		return err
-	}
+// auth status reads it with the key the checks used: a key from
+// CHAINSTACK_API_KEY can belong to another one than the stored key. If that
+// read fails, the plan shows the organization as null, and when every check
+// passed the read's error stands, so a plan without a target is never a
+// success. --fields doesn't apply: a dry run has its own shape.
+func (a *app) printDryRun(cmd *cobra.Command, current chainstack.Context, method, path string, body any, checks []check) error {
+	var orgErr error
+	organization := chainstack.NewObject().Set("id", nil).Set("name", nil)
+	orgLabel := "unknown: it couldn't be read"
 	org, err := a.client(current.APIURL, current.APIKey).GetOrganizationV2(cmd.Context())
-	if err != nil {
-		return apiError(err, current)
-	}
 	var o cloudapi.Organization
-	if json.Unmarshal(org, &o) != nil {
-		o = cloudapi.Organization{} // shown as null: the plan still stands
+	switch {
+	case err != nil:
+		orgErr = apiError(err, current)
+	case json.Unmarshal(org, &o) == nil:
+		organization.Set("id", nonEmpty(o.ID)).Set("name", nonEmpty(o.Name))
+		orgLabel = organizationLabel(org)
+	default:
+		orgErr = &chainstack.Error{
+			Code: chainstack.CodeServerError, Message: "the Chainstack API sent an organization the CLI can't read",
+			Hint: "Run the command again shortly.", Exit: chainstack.ExitTransient,
+		}
 	}
-	organization := chainstack.NewObject().Set("id", nonEmpty(o.ID)).Set("name", nonEmpty(o.Name))
 	request := chainstack.NewObject().Set("method", method).Set("path", path)
 	if body != nil {
 		request.Set("body", body)
 	}
 	results := make([]*chainstack.Object, 0, len(checks))
 	rows := []chainstack.Row{
-		{Field: "organization", Label: "ORGANIZATION", Value: organizationLabel(org)},
+		{Field: "organization", Label: "ORGANIZATION", Value: orgLabel},
 		{Field: "request", Label: "REQUEST", Value: method + " " + path},
 	}
 	if body != nil {
@@ -107,7 +113,10 @@ func (a *app) printDryRun(cmd *cobra.Command, method, path string, body any, che
 	if err := printer.Resource(plan, rows); err != nil {
 		return err
 	}
-	return firstFailure(checks)
+	if failure := firstFailure(checks); failure != nil {
+		return failure
+	}
+	return orgErr
 }
 
 // confirm asks before a destructive write. In a terminal it prompts, and any

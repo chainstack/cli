@@ -674,20 +674,27 @@ func TestDryRun_NamesTheOrganization(t *testing.T) {
 	assert.Regexp(t, `^ORGANIZATION +Acme \(RG-123456\)\nREQUEST +POST /v2/projects/\n`, res.out)
 }
 
-func TestDryRun_FailsWhenTheOrganizationCantBeRead(t *testing.T) {
-	// A plan that can't say which organization it's for isn't printed
+func TestDryRun_WhenTheOrganizationCantBeRead(t *testing.T) {
+	// A fake API whose organization read fails, with one project named "taken"
 	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == organizationPath {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+		_, _ = w.Write([]byte(`{"count":1,"next":null,"results":[{"id":"PR-1","name":"taken"}]}`))
 	})
 	h := newHarness(t, api.URL)
 	h.env["CHAINSTACK_API_KEY"] = goodKey
 
-	res := h.run("projects", "create", "--name", "staging", "--dry-run")
+	t.Run("every check passes: the plan shows no organization, and isn't a success", func(t *testing.T) {
+		res := h.run("projects", "create", "--name", "staging", "--dry-run")
+		assert.Equal(t, 2, res.code, res.err)
+		assert.Equal(t, map[string]any{"id": nil, "name": nil}, decode(t, res.out)["organization"])
+	})
 
-	assert.Equal(t, 2, res.code, res.err)
-	assert.Empty(t, res.out)
+	t.Run("a check fails: its exit code, as the write would have had", func(t *testing.T) {
+		res := h.run("projects", "create", "--name", "taken", "--dry-run")
+		assert.Equal(t, 1, res.code, res.err)
+		assert.Equal(t, "duplicate", errorOf(t, res.err)["code"])
+	})
 }

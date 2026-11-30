@@ -211,7 +211,7 @@ func (a *app) runAccessRulesCreate(cmd *cobra.Command, node string, opts *access
 	}
 	body := cloudapi.AccessRuleCreate{Type: ruleType, Value: value}
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodPost, rulesPath(node), body, checks)
+		return a.printDryRun(cmd, current, http.MethodPost, rulesPath(node), body, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -317,7 +317,7 @@ func (a *app) runAccessRulesUpdate(cmd *cobra.Command, node, ruleID string, opts
 		checks = append(checks, info("value", fmt.Sprintf("%s then no longer allows %s: no other active %s rule has it", node, dropped, rule.Type)))
 	}
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodPatch, rulesPath(node)+url.PathEscape(ruleID)+"/", body, checks)
+		return a.printDryRun(cmd, current, http.MethodPatch, rulesPath(node)+url.PathEscape(ruleID)+"/", body, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -380,7 +380,7 @@ func (a *app) runAccessRulesDelete(cmd *cobra.Command, node, ruleID string, opts
 		checks = appendEffect(checks, before, after)
 	}
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodDelete, rulesPath(node)+url.PathEscape(ruleID)+"/", nil, checks)
+		return a.printDryRun(cmd, current, http.MethodDelete, rulesPath(node)+url.PathEscape(ruleID)+"/", nil, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -430,7 +430,7 @@ func (a *app) runAccessRulesSetStatus(cmd *cobra.Command, node string, opts *acc
 	opens := opened(before, after)
 	checks := appendEffect([]check{listed}, before, after)
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodPost, rulesPath(node)+"bulk-update-status/", map[string]string{"status": status}, checks)
+		return a.printDryRun(cmd, current, http.MethodPost, rulesPath(node)+"bulk-update-status/", map[string]string{"status": status}, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure

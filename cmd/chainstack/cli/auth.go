@@ -56,7 +56,8 @@ The key comes from, in order: --api-key (unsafe: it ends up in shell history
 and the process list), --api-key-stdin, a prompt when stdin and stderr are both
 a terminal, or CHAINSTACK_API_KEY. In a terminal it prompts even when
 CHAINSTACK_API_KEY is set, so an exported key that no longer works doesn't
-stand in the way.
+stand in the way; with -o json or yaml it uses the variable, since stderr is
+JSON lines then.
 
 Returns the fields 'chainstack auth status' shows, for the key it stored:
 key_source is always "file". If CHAINSTACK_API_KEY is set, later commands use
@@ -217,6 +218,7 @@ func badKey(which, hint string) *chainstack.Error {
 // set: an exported key that was revoked would otherwise block login.
 func (a *app) loginKey(ctx context.Context, opts *loginOptions) (key string, fromEnv bool, err error) {
 	pipeHint := "Pipe it in with --api-key-stdin, or set CHAINSTACK_API_KEY."
+	envKey := strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey))
 	switch {
 	case strings.TrimSpace(opts.apiKey) != "":
 		return strings.TrimSpace(opts.apiKey), false, nil
@@ -239,9 +241,10 @@ func (a *app) loginKey(ctx context.Context, opts *loginOptions) (key string, fro
 			return key, false, nil
 		}
 		return "", false, chainstack.Invalid("stdin was empty, so there's no API key to store", pipeHint)
-	case a.io.InTTY && a.io.ErrTTY && a.io.ReadSecret != nil:
+	case a.io.InTTY && a.io.ErrTTY && a.io.ReadSecret != nil && (envKey == "" || !a.jsonStderr()):
 		// Prompt only when a person is at the terminal: with stderr redirected, a
-		// program may be reading it, and with JSON or YAML output stderr is JSON lines.
+		// program may be reading it. With JSON or YAML output stderr is JSON lines,
+		// so a set CHAINSTACK_API_KEY is used instead, as a script expects.
 		if _, err := fmt.Fprint(a.io.Err, "Chainstack API key: "); err != nil {
 			return "", false, fmt.Errorf("prompt for the API key: %w", err)
 		}
@@ -260,11 +263,18 @@ func (a *app) loginKey(ctx context.Context, opts *loginOptions) (key string, fro
 			return key, false, nil
 		}
 		return "", false, chainstack.Invalid("no API key entered", "Paste the key from the Chainstack console at the prompt.")
-	case strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)) != "":
-		return strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)), true, nil
+	case envKey != "":
+		return envKey, true, nil
 	default:
 		return "", false, chainstack.Invalid("no API key provided", pipeHint)
 	}
+}
+
+// jsonStderr reports whether stderr carries JSON lines: the output is JSON or
+// YAML.
+func (a *app) jsonStderr() bool {
+	f := a.printer().Format
+	return f == chainstack.FormatJSON || f == chainstack.FormatYAML
 }
 
 // noKeyStored is auth login's error when Ctrl-C stops it.

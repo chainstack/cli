@@ -139,6 +139,19 @@ func TestEnvKey_ARejectedExportedKeyDoesntBlockLogin(t *testing.T) {
 		assert.NotContains(t, res.out+res.err, secretBit)
 	})
 
+	t.Run("with JSON output a terminal still uses CHAINSTACK_API_KEY", func(t *testing.T) {
+		// stderr is JSON lines then, which a program may be reading: no prompt
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+		h.inTTY, h.errTTY, h.secret = true, true, storedKey
+
+		res := h.run("auth", "login", "-o", "json")
+
+		require.Equal(t, 0, res.code, res.err)
+		assert.NotContains(t, res.err, "Chainstack API key:")
+		assert.Equal(t, "file", decode(t, res.out)["key_source"])
+	})
+
 	t.Run("outside a terminal a rejected CHAINSTACK_API_KEY is named", func(t *testing.T) {
 		h := newHarness(t, api.URL)
 		h.env["CHAINSTACK_API_KEY"] = revoked

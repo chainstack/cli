@@ -297,7 +297,7 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 		})
 	}
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodPost, "/v2/projects/", body, []check{duplicate})
+		return a.printDryRun(cmd, current, http.MethodPost, "/v2/projects/", body, []check{duplicate})
 	}
 	if duplicate.err != nil {
 		return duplicate.err
@@ -422,7 +422,7 @@ func (a *app) runProjectsUpdate(cmd *cobra.Command, id string, opts *projectsUpd
 		checks = append(checks, clash)
 	}
 	if opts.dryRun {
-		return a.printDryRun(cmd, http.MethodPatch, "/v2/projects/"+url.PathEscape(id)+"/", body, checks)
+		return a.printDryRun(cmd, current, http.MethodPatch, "/v2/projects/"+url.PathEscape(id)+"/", body, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -467,7 +467,7 @@ func (a *app) runProjectsDelete(cmd *cobra.Command, id string, opts *writeOption
 			}
 			checks = append(checks, empty)
 		}
-		return a.printDryRun(cmd, http.MethodDelete, "/v2/projects/"+url.PathEscape(id)+"/", nil, checks)
+		return a.printDryRun(cmd, current, http.MethodDelete, "/v2/projects/"+url.PathEscape(id)+"/", nil, checks)
 	}
 	project, err := client.GetProjectRaw(cmd.Context(), id)
 	if err != nil {

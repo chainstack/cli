@@ -13,6 +13,7 @@ import (
 func TestCreator_NoPersonalDataInAnyFormat(t *testing.T) {
 	nodes := newNodesAPI(t)
 	projects := newReadsAPI(t)
+	written := newProjectsAPI(t) // its creates return a creator with an email
 	for _, format := range []string{"json", "yaml", "markdown", "table"} {
 		for _, run := range []struct {
 			name string
@@ -22,6 +23,9 @@ func TestCreator_NoPersonalDataInAnyFormat(t *testing.T) {
 			{"nodes list", nodesHarness(t, nodes).run("nodes", "list", "--wide", "-o", format)},
 			{"projects get", readsHarness(t, projects).run("projects", "get", "PR-2", "-o", format)},
 			{"projects list", readsHarness(t, projects).run("projects", "list", "--wide", "-o", format)},
+			{"projects create", projectsHarness(t, written).run("projects", "create", "--name", "p-"+format, "-o", format)},
+			{"projects create --reuse-existing", projectsHarness(t, written).run(
+				"projects", "create", "--name", "p-"+format, "--reuse-existing", "-o", format)},
 		} {
 			require.Equal(t, 0, run.res.code, "%s -o %s: %s", run.name, format, run.res.err)
 			out := run.res.out + run.res.err
