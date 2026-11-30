@@ -157,6 +157,7 @@ func (a *app) printWritten(raw json.RawMessage, columns []chainstack.Column) err
 	if err != nil {
 		return err
 	}
+	chainstack.WithoutPersonalData(obj)
 	for _, field := range a.printer().Fields {
 		if _, ok := obj.Get(field); !ok {
 			obj.Set(field, nil)

@@ -29,7 +29,7 @@ func project(i int, kind string) testProject {
 	name := fmt.Sprintf("project-%d", i)
 	return testProject{name: name, kind: kind, raw: json.RawMessage(fmt.Sprintf(
 		`{"id":"PR-%d","name":"%s","description":"","type":"%s",%s"networks":%d,`+
-			`"creator":{"id":"UR-1","email":"dev@example.com"},"created_at":"2026-10-%02dT09:30:00.000000Z"}`,
+			`"creator":{"id":"UR-1","email":"dev@example.com","first_name":"Dev","last_name":"Eloper"},"created_at":"2026-10-%02dT09:30:00.000000Z"}`,
 		i, name, kind, members, i, i+1))}
 }
 
@@ -283,7 +283,7 @@ func TestProjectsList_Formats(t *testing.T) {
 	res = h.run("projects", "list", "--limit", "3", "--wide")
 	require.Equal(t, 0, res.code, res.err)
 	assert.Contains(t, res.out, "CREATED     DESCRIPTION  CREATOR\n", "no MEMBERS: only an old kind of project has them")
-	assert.Contains(t, res.out, "2026-10-01  -            dev@example.com\n")
+	assert.Contains(t, res.out, "2026-10-01  -            console\n")
 
 	res = h.run("projects", "list", "-o", "markdown", "--fields", "id,members", "--limit", "3")
 	require.Equal(t, 0, res.code, res.err)
@@ -332,7 +332,7 @@ func TestProjectsGet(t *testing.T) {
 	h.outTTY = true
 	res = h.run("project", "get", "PR-2")
 	require.Equal(t, 0, res.code, res.err)
-	assert.Contains(t, res.out, "CREATOR      dev@example.com\n")
+	assert.Contains(t, res.out, "CREATOR      console\n")
 	assert.Contains(t, res.out, "CREATED      2026-10-03\n")
 
 	h.outTTY = false

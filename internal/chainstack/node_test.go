@@ -56,7 +56,7 @@ func TestNodeFrom_FieldsInOrder(t *testing.T) {
 	assert.Contains(t, got, `"network":"ethereum-mainnet"`, "v2's network, not v1's id")
 	assert.Contains(t, got, `"archive":false`)
 	assert.Contains(t, got, `"client":"geth"`)
-	assert.Contains(t, got, `"creator":{"id":"UR-1","email":"dev@example.com"}`)
+	assert.Contains(t, got, `"creator":{"id":"UR-1","kind":"console"}`)
 	assert.Contains(t, got, `"api_namespaces":["eth","net"]`)
 }
 
@@ -115,7 +115,7 @@ func TestMaskCredentials(t *testing.T) {
 	assert.Equal(t, `"user1"`, jsonOf(t, node, "auth_username"), "the username shows")
 	assert.Equal(t, `"nd-1.p2pify.com:443"`, jsonOf(t, node, "grpc_endpoint"))
 	assert.Equal(t, `["eth","net"]`, jsonOf(t, node, "api_namespaces"))
-	assert.Contains(t, got, `"creator":{"id":"UR-1","email":"dev@example.com"}`, "objects keep their order")
+	assert.Contains(t, got, `"creator":{"id":"UR-1","kind":"console"}`, "the creator without personal data")
 	assert.Equal(t, `false`, jsonOf(t, node, "archive"))
 }
 

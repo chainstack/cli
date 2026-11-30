@@ -84,9 +84,9 @@ func TestCreatorText(t *testing.T) {
 	for raw, want := range map[string]string{
 		`{"email":"ak-1@api-user.chainstack.com","first_name":"Platform API key 23-11-2026"}`: `API key "Platform API key 23-11-2026"`,
 		`{"email":"AK-1@API-USER.chainstack.com","first_name":"ci"}`:                          `API key "ci"`,
-		`{"email":"ak-1@api-user.chainstack.com","first_name":""}`:                            "ak-1@api-user.chainstack.com",
-		`{"email":"dev@example.com","first_name":"Dev"}`:                                      "dev@example.com",
-		`{"id":"UR-1"}`: `{"id":"UR-1"}`,
+		`{"email":"ak-1@api-user.chainstack.com","first_name":""}`:                            "API key",
+		`{"email":"dev@example.com","first_name":"Dev"}`:                                      "console",
+		`{"id":"UR-1"}`: "unknown",
 		`null`:          "-",
 	} {
 		assert.Equal(t, want, chainstack.CreatorText(json.RawMessage(raw)), raw)

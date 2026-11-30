@@ -137,7 +137,7 @@ func NodeFrom(v2, v1 json.RawMessage) (*Object, error) {
 		provider, _ := node.Get("provider")
 		node.Set("type", NodeKind(kind, Display(provider)))
 	}
-	return node, nil
+	return WithoutPersonalData(node), nil
 }
 
 // GlobalProviders are the providers of Global Nodes, in deployment options and

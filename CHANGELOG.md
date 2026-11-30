@@ -22,6 +22,10 @@ The first release of chainstack, the command-line interface for the Chainstack P
   the same create again safe. Deleting a node created in the console, rather than with an
   API key, needs `--allow-console-created` outside a terminal.
 - `projects list`, `get`, `create`, `update` and `delete`.
+- `creator` on nodes and projects says who made one: its id, its kind (`api_key`,
+  `console` or `unknown`) and, for an API key, the key's name. The API also sends the
+  person's email and name; the CLI never shows them, so output pasted into a chat or kept
+  in a CI log carries no personal data.
 - `deployment-options list`: what the organization can deploy, by network.
 - `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
   about what a change opens or closes.

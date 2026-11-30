@@ -46,6 +46,9 @@ auth_password and auth_key. Some come from the API's v1 node endpoints, which
 can be missing a node for a while; until then those fields are null, with a
 warning.
 
+creator says who made it: its id, its kind (api_key, console or unknown) and,
+for an API key, the key's name. A person's email and name are never shown.
+
 Credentials are masked as ****: auth_password, auth_key, grpc_x_token, and the
 token in every endpoint URL. --show-credentials shows them in full.`
 
