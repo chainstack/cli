@@ -14,7 +14,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 
 - `auth login`, `logout` and `status` (alias `whoami`): an API key from the console, checked
   and stored in `~/.config/chainstack/config.yaml` (mode 0600), or `CHAINSTACK_API_KEY`.
-  Every command warns when `CHAINSTACK_API_KEY` overrides a different stored key.
+  Every command warns when `CHAINSTACK_API_KEY` overrides a different stored key. In a
+  terminal, `auth login` prompts even when `CHAINSTACK_API_KEY` is set, so an exported key
+  that no longer works doesn't block signing in.
 - `nodes list`, `get`, `create`, `update` and `delete`. `create --network ethereum-mainnet`
   makes a Global Node; `--wait` waits until it's running; `--reuse-existing` makes running
   the same create again safe. Deleting a node created in the console, rather than with an

@@ -53,8 +53,10 @@ func (a *app) newLoginCmd() *cobra.Command {
 context. A rejected key isn't stored.
 
 The key comes from, in order: --api-key (unsafe: it ends up in shell history
-and the process list), --api-key-stdin, CHAINSTACK_API_KEY, or a prompt when
-stdin and stderr are both a terminal.
+and the process list), --api-key-stdin, a prompt when stdin and stderr are both
+a terminal, or CHAINSTACK_API_KEY. In a terminal it prompts even when
+CHAINSTACK_API_KEY is set, so an exported key that no longer works doesn't
+stand in the way.
 
 Returns the fields 'chainstack auth status' shows, for the key it stored:
 key_source is always "file". If CHAINSTACK_API_KEY is set, later commands use
@@ -126,7 +128,7 @@ func (a *app) runLogin(cmd *cobra.Command, opts *loginOptions) error {
 	if urlErr := checkAPIURL(apiURL); urlErr != nil {
 		return urlErr
 	}
-	key, err := a.loginKey(cmd.Context(), opts)
+	key, fromEnv, err := a.loginKey(cmd.Context(), opts)
 	if err != nil {
 		return err
 	}
@@ -137,7 +139,7 @@ func (a *app) runLogin(cmd *cobra.Command, opts *loginOptions) error {
 
 	var org json.RawMessage
 	if !opts.noVerify {
-		if org, err = a.verifyKey(cmd.Context(), apiURL, key); err != nil {
+		if org, err = a.verifyKey(cmd.Context(), apiURL, key, fromEnv); err != nil {
 			return err
 		}
 	}
@@ -166,7 +168,7 @@ func (a *app) runLogin(cmd *cobra.Command, opts *loginOptions) error {
 }
 
 // verifyKey checks a key before login stores it, and returns its organization.
-func (a *app) verifyKey(ctx context.Context, apiURL, key string) (json.RawMessage, error) {
+func (a *app) verifyKey(ctx context.Context, apiURL, key string, fromEnv bool) (json.RawMessage, error) {
 	org, err := a.client(apiURL, key).GetOrganizationV2(ctx)
 	if err == nil {
 		return org, nil
@@ -175,6 +177,11 @@ func (a *app) verifyKey(ctx context.Context, apiURL, key string) (json.RawMessag
 	if e.Exit == chainstack.ExitAuth {
 		e.Message = "the API key was rejected, so it wasn't stored"
 		e.Hint = "Check the key in the Chainstack console under Settings → API keys."
+		if fromEnv {
+			e.Message = "the API key in CHAINSTACK_API_KEY was rejected, so it wasn't stored"
+			e.Hint = "Set CHAINSTACK_API_KEY to a valid key, or unset it, remove it from your shell profile, " +
+				"and run `chainstack auth login` in a terminal to paste one."
+		}
 	} else {
 		e.Message += "; the key wasn't stored"
 	}
@@ -204,16 +211,18 @@ func badKey(which, hint string) *chainstack.Error {
 	}
 }
 
-// loginKey takes the key from --api-key, --api-key-stdin, CHAINSTACK_API_KEY
-// or a no-echo prompt, in that order.
-func (a *app) loginKey(ctx context.Context, opts *loginOptions) (string, error) {
+// loginKey takes the key from --api-key, --api-key-stdin, a no-echo prompt or
+// CHAINSTACK_API_KEY, in that order, and says whether it came from the
+// environment. A person at a terminal gets the prompt even with the variable
+// set: an exported key that was revoked would otherwise block login.
+func (a *app) loginKey(ctx context.Context, opts *loginOptions) (key string, fromEnv bool, err error) {
 	pipeHint := "Pipe it in with --api-key-stdin, or set CHAINSTACK_API_KEY."
 	switch {
 	case strings.TrimSpace(opts.apiKey) != "":
-		return strings.TrimSpace(opts.apiKey), nil
+		return strings.TrimSpace(opts.apiKey), false, nil
 	case opts.apiKeyStdin:
 		if a.io.InTTY {
-			return "", chainstack.Invalid("--api-key-stdin reads the key from a pipe, but stdin is a terminal",
+			return "", false, chainstack.Invalid("--api-key-stdin reads the key from a pipe, but stdin is a terminal",
 				"Pipe the key in, or run `chainstack auth login` without the flag to be prompted.")
 		}
 		raw, err := readAnswer(ctx, func() (string, error) {
@@ -221,22 +230,20 @@ func (a *app) loginKey(ctx context.Context, opts *loginOptions) (string, error) 
 			return string(b), readErr
 		})
 		if errors.Is(err, context.Canceled) {
-			return "", noKeyStored()
+			return "", false, noKeyStored()
 		}
 		if err != nil {
-			return "", chainstack.Invalid(fmt.Sprintf("can't read the API key from stdin: %v", err), pipeHint)
+			return "", false, chainstack.Invalid(fmt.Sprintf("can't read the API key from stdin: %v", err), pipeHint)
 		}
 		if key := strings.TrimSpace(raw); key != "" {
-			return key, nil
+			return key, false, nil
 		}
-		return "", chainstack.Invalid("stdin was empty, so there's no API key to store", pipeHint)
-	case strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)) != "":
-		return strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)), nil
+		return "", false, chainstack.Invalid("stdin was empty, so there's no API key to store", pipeHint)
 	case a.io.InTTY && a.io.ErrTTY && a.io.ReadSecret != nil:
 		// Prompt only when a person is at the terminal: with stderr redirected, a
 		// program may be reading it, and with JSON or YAML output stderr is JSON lines.
 		if _, err := fmt.Fprint(a.io.Err, "Chainstack API key: "); err != nil {
-			return "", fmt.Errorf("prompt for the API key: %w", err)
+			return "", false, fmt.Errorf("prompt for the API key: %w", err)
 		}
 		key, err := readAnswer(ctx, a.io.ReadSecret)
 		fmt.Fprintln(a.io.Err) //nolint:errcheck // ends the prompt's line; a key read fine stands even if this fails
@@ -244,17 +251,19 @@ func (a *app) loginKey(ctx context.Context, opts *loginOptions) (string, error) 
 			if a.io.RestoreTerminal != nil {
 				a.io.RestoreTerminal() // the abandoned read left echo off
 			}
-			return "", noKeyStored()
+			return "", false, noKeyStored()
 		}
 		if err != nil {
-			return "", chainstack.Invalid(fmt.Sprintf("can't read the API key: %v", err), pipeHint)
+			return "", false, chainstack.Invalid(fmt.Sprintf("can't read the API key: %v", err), pipeHint)
 		}
 		if key = strings.TrimSpace(key); key != "" {
-			return key, nil
+			return key, false, nil
 		}
-		return "", chainstack.Invalid("no API key entered", "Paste the key from the Chainstack console at the prompt.")
+		return "", false, chainstack.Invalid("no API key entered", "Paste the key from the Chainstack console at the prompt.")
+	case strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)) != "":
+		return strings.TrimSpace(a.io.Getenv(chainstack.EnvAPIKey)), true, nil
 	default:
-		return "", chainstack.Invalid("no API key provided", pipeHint)
+		return "", false, chainstack.Invalid("no API key provided", pipeHint)
 	}
 }
 
@@ -344,6 +353,10 @@ func apiError(err error, current chainstack.Context) *chainstack.Error {
 		e.Hint = "Run `chainstack auth login` with a valid key."
 		if current.KeySource == chainstack.KeySourceEnv {
 			e.Hint = "CHAINSTACK_API_KEY was rejected: set a valid key, or unset it to use the stored one."
+			if current.IgnoredStoredKey == "" { // no other key to fall back to
+				e.Hint = "CHAINSTACK_API_KEY was rejected. Unset it, remove it from your shell profile, " +
+					"then run `chainstack auth login`."
+			}
 		}
 	}
 	return e

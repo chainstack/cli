@@ -13,7 +13,8 @@ an API key. Every command has `--help`; this page is enough to start without rea
 ## First
 
 Run `chainstack auth status --json`. Exit 4 means the key is missing or rejected: stop and ask
-the user to run `chainstack auth login`. Never look for a key elsewhere, since one found in a
+the user to run `chainstack auth login`. If the hint names `CHAINSTACK_API_KEY`, an exported
+key was rejected: ask them to remove it from their shell profile too, then restart you. Never look for a key elsewhere, since one found in a
 file or shell profile can belong to another organization, and never print one.
 
 ## Commands
