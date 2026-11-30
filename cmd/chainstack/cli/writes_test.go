@@ -699,3 +699,23 @@ func TestDryRun_WhenTheOrganizationCantBeRead(t *testing.T) {
 		assert.Equal(t, "duplicate", errorOf(t, res.err)["code"])
 	})
 }
+
+func TestDryRun_AnOrganizationWithoutAnIDIsNoTarget(t *testing.T) {
+	for _, body := range []string{`null`, `{}`, `{"name":"Acme"}`, `{"id":""}`, `[]`} {
+		api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == organizationPath {
+				_, _ = w.Write([]byte(body))
+				return
+			}
+			_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+		})
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+
+		res := h.run("projects", "create", "--name", "staging", "--dry-run")
+
+		assert.Equal(t, 2, res.code, "%s: %s", body, res.err)
+		assert.Equal(t, "server_error", errorOf(t, res.err)["code"], body)
+		assert.Equal(t, map[string]any{"id": nil, "name": nil}, decode(t, res.out)["organization"], body)
+	}
+}

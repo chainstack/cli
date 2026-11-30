@@ -289,3 +289,28 @@ func TestNodeKind_InTheDocsWordsWhateverTheAPISends(t *testing.T) {
 		})
 	}
 }
+
+// creator is an Object the CLI builds, not the API's JSON, and the API key's
+// name in it is text a person chose: it's masked like every other field.
+func TestMaskCredentials_TheCreatorsKeyName(t *testing.T) {
+	for name, keyName := range map[string]string{
+		"a URL with the node's token": "https://nd-1.p2pify.com/" + authKey,
+		"the node's password":         "copied " + authPassword,
+		"a URL with another token":    "https://example.com/0123456789abcdefghijklmnopqrstuv",
+	} {
+		t.Run(name, func(t *testing.T) {
+			v1 := strings.Replace(v1Node, `"creator":{"id":"UR-1","email":"dev@example.com"}`,
+				`"creator":{"id":"UR-9","email":"0a1b@api-user.chainstack.com","first_name":"`+keyName+`"}`, 1)
+			node, err := chainstack.NodeFrom(json.RawMessage(v2Node), json.RawMessage(v1))
+			require.NoError(t, err)
+
+			require.NoError(t, chainstack.MaskCredentials(node))
+
+			got := nodeJSON(t, node)
+			assert.Contains(t, got, `"kind":"api_key"`)
+			assert.NotContains(t, got, authKey)
+			assert.NotContains(t, got, authPassword)
+			assert.NotContains(t, got, "0123456789abcdefghijklmnopqrstuv")
+		})
+	}
+}

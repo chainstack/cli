@@ -225,16 +225,30 @@ func MaskCredentials(node *Object) error {
 		}
 		return urlPattern.ReplaceAllStringFunc(s, maskURL)
 	}
-	for _, key := range node.keys {
-		raw, ok := node.values[key].(json.RawMessage)
-		if !ok || isNull(raw) {
-			continue
+	return maskObject(node, mask)
+}
+
+// maskObject masks an Object's values at any depth: JSON as the API sent it,
+// Objects the CLI built from it, such as creator, and their strings.
+func maskObject(obj *Object, mask func(value any, credential bool) any) error {
+	for _, key := range obj.keys {
+		switch value := obj.values[key].(type) {
+		case json.RawMessage:
+			if isNull(value) {
+				continue
+			}
+			masked, err := rewriteJSON(value, isCredential(key), mask)
+			if err != nil {
+				return unreadable(err)
+			}
+			obj.values[key] = masked
+		case *Object:
+			if err := maskObject(value, mask); err != nil {
+				return err
+			}
+		case string:
+			obj.values[key] = mask(value, isCredential(key))
 		}
-		masked, err := rewriteJSON(raw, isCredential(key), mask)
-		if err != nil {
-			return unreadable(err)
-		}
-		node.values[key] = masked
 	}
 	return nil
 }

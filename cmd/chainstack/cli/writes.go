@@ -78,8 +78,8 @@ func (a *app) printDryRun(cmd *cobra.Command, current chainstack.Context, method
 	switch {
 	case err != nil:
 		orgErr = apiError(err, current)
-	case json.Unmarshal(org, &o) == nil:
-		organization.Set("id", nonEmpty(o.ID)).Set("name", nonEmpty(o.Name))
+	case json.Unmarshal(org, &o) == nil && o.ID != "": // null and {} decode without an error
+		organization.Set("id", o.ID).Set("name", nonEmpty(o.Name))
 		orgLabel = organizationLabel(org)
 	default:
 		orgErr = &chainstack.Error{
