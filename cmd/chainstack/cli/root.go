@@ -257,7 +257,7 @@ func (a *app) output() string {
 // outputConflict fails when --json and -o name different formats.
 func (a *app) outputConflict() error {
 	if a.jsonFlag && a.outputFlag != "" && !strings.EqualFold(strings.TrimSpace(a.outputFlag), string(chainstack.FormatJSON)) {
-		return chainstack.Invalid(fmt.Sprintf("--json and -o %s ask for different formats", a.outputFlag), "Pass one of them.")
+		return chainstack.Invalid("--json and -o ask for different formats", "Pass one of them.")
 	}
 	return nil
 }
@@ -462,7 +462,11 @@ func flagErrorMessage(err error) string {
 		}
 		return fmt.Sprintf("--%s can't take the value given", name)
 	case errors.As(err, &unknown) && unknown.GetSpecifiedShortnames() != "":
-		return "unknown flag: -" + unknown.GetSpecifiedName()
+		return "unknown flag: -" + unknown.GetSpecifiedName() // one letter, never more
+	case errors.As(err, &unknown):
+		// No name: what was typed after the dashes may be an API key. The hint
+		// names the real flag it's closest to.
+		return "unknown flag"
 	case errors.As(err, &required) && required.GetSpecifiedShortnames() != "":
 		return "flag needs a value: -" + required.GetSpecifiedName()
 	case errors.As(err, &syntax):

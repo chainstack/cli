@@ -222,10 +222,9 @@ func selectItemFields(items []*Object, fields []string) ([]*Object, error) {
 		}
 	}
 	if len(items) > 0 {
-		for _, field := range fields {
+		for i, field := range fields {
 			if !seen[field] {
-				return nil, Invalid(fmt.Sprintf("unknown field %q in --fields", field),
-					"Available fields: "+strings.Join(available, ", ")+".")
+				return nil, UnknownField(i, available)
 			}
 		}
 	}

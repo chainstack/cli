@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -88,7 +89,7 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	doc, err := parseConfig(data)
 	if err != nil {
-		return nil, Invalid(fmt.Sprintf("can't parse %s: %v", path, err),
+		return nil, Invalid(fmt.Sprintf("can't parse %s%s", path, yamlLine(err)),
 			"Fix the file, or delete it and run `chainstack auth login`.")
 	}
 	return &Config{doc: doc, path: path}, nil
@@ -282,6 +283,18 @@ func firstNonEmpty(values ...string) string {
 		if v = strings.TrimSpace(v); v != "" {
 			return v
 		}
+	}
+	return ""
+}
+
+var yamlLinePattern = regexp.MustCompile(`line \d+`)
+
+// yamlLine is where a config parse error is, as " (line 3)", or nothing. The
+// decoder's own message isn't shown: it can quote the file's values, and the
+// file holds the API key.
+func yamlLine(err error) string {
+	if line := yamlLinePattern.FindString(err.Error()); line != "" {
+		return " (" + line + ")"
 	}
 	return ""
 }

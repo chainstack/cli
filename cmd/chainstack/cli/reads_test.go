@@ -253,7 +253,7 @@ func TestProjectsList_FiltersGoToTheAPIOnEveryPage(t *testing.T) {
 
 	res = readsHarness(t, api).run("projects", "list", "--type", "public")
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag: --type")
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag")
 }
 
 func TestProjectsList_TheAPIValidatesFilters(t *testing.T) {

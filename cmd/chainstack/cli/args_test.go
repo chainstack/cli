@@ -3,6 +3,9 @@ package cli_test
 import (
 	"bytes"
 	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -137,4 +140,65 @@ func TestLogin_APromptedKeyStandsIfTheLineEndCantBeWritten(t *testing.T) {
 	require.Equal(t, 0, code, stderr.buf.String())
 	assert.Equal(t, "Chainstack API key: ", stderr.buf.String())
 	assert.Equal(t, "abc123", decode(t, out.String())["key_prefix"])
+}
+
+// An API key typed in the wrong place never comes back in an error: not as an
+// unknown flag, an output format, a --fields entry, or from a config file
+// the decoder can't read.
+func TestErrors_NeverRepeatAKeyTypedInTheWrongPlace(t *testing.T) {
+	const key = "FAKEKEYzzTESTsecret0123456789"
+	api := newFakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"count":1,"next":null,"results":[{"id":"PR-1","name":"p"}]}`))
+	})
+
+	for _, args := range [][]string{
+		{"projects", "list", "--" + key, "--json"},
+		{"projects", "list", "--" + key + "=x", "--json"},
+		{"projects", "list", "-o", key},
+		{"projects", "list", "--json", "-o", key},
+		{"nodes", "delete", "ND-1", "--fields", key, "--json"},
+		{"projects", "list", "--fields", "id," + key, "--json"},
+		{"projects", "get", "PR-1", "--fields", key, "--json"},
+	} {
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+
+		res := h.run(args...)
+
+		assert.Equal(t, 1, res.code, "%v: %s", args, res.err)
+		assert.NotContains(t, res.out+res.err, key, "%v", args)
+	}
+
+	t.Run("CHAINSTACK_OUTPUT", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+		h.env["CHAINSTACK_OUTPUT"] = key
+		res := h.run("projects", "list")
+		assert.Equal(t, 1, res.code, res.err)
+		assert.NotContains(t, res.out+res.err, key)
+	})
+
+	t.Run("a config file the decoder can't read", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		require.NoError(t, os.MkdirAll(filepath.Dir(h.configPath()), 0o700))
+		require.NoError(t, os.WriteFile(h.configPath(), []byte("null:\n  api-key: "+key+"\n"), 0o600))
+
+		res := h.run("auth", "status", "--json")
+
+		assert.Equal(t, 1, res.code, res.err)
+		assert.Contains(t, errorOf(t, res.err)["message"], "can't parse")
+		assert.NotContains(t, res.out+res.err, key)
+	})
+
+	t.Run("a YAML syntax error still says where", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		require.NoError(t, os.MkdirAll(filepath.Dir(h.configPath()), 0o700))
+		require.NoError(t, os.WriteFile(h.configPath(), []byte("contexts:\n  cloud:\n api-key: \""+key+"\n"), 0o600))
+
+		res := h.run("auth", "status", "--json")
+
+		assert.Equal(t, 1, res.code, res.err)
+		assert.Regexp(t, `can't parse .*\(line \d+\)`, errorOf(t, res.err)["message"])
+		assert.NotContains(t, res.out+res.err, key)
+	})
 }

@@ -508,7 +508,7 @@ func TestNodeWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 
 	res := h.run(create("--fields", "id,bogus")...)
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], `unknown field "bogus"`)
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown field in --fields (entry 2)")
 	assert.Empty(t, api.writes())
 
 	res = h.run(create("--fields", "id,wss_endpoint")...)
@@ -659,7 +659,7 @@ func TestNodesCreate_Network(t *testing.T) {
 
 	res = h.run("nodes", "create", "--name", "x", "--project", "PR-1", "--network", "ethereum-mainnet", "--blockchain", "BC-3", "--cloud", "CC-0025")
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag: --blockchain", "no way to name another kind of node's option")
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag", "no way to name another kind of node's option")
 
 	res = h.run(net("nope")...)
 	assert.Equal(t, 1, res.code)

@@ -171,10 +171,9 @@ func readAnswer(ctx context.Context, read func() (string, error)) (string, error
 // checkWriteFields fails, before anything is sent, when --fields names a field
 // the write's result won't have.
 func (a *app) checkWriteFields(fields ...string) error {
-	for _, field := range a.printer().Fields {
+	for i, field := range a.printer().Fields {
 		if !slices.Contains(fields, field) {
-			return chainstack.Invalid(fmt.Sprintf("unknown field %q in --fields", field),
-				"Available fields: "+strings.Join(fields, ", ")+".")
+			return chainstack.UnknownField(i, fields)
 		}
 	}
 	return nil

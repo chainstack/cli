@@ -340,7 +340,7 @@ func TestLogin_StoresNoAPIURL(t *testing.T) {
 	// --api-url is gone: CHAINSTACK_API_URL is the one way to point a run elsewhere
 	res := h.run("auth", "login", "--api-key", goodKey, "--api-url", api.URL)
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag: --api-url")
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag")
 
 	// A login stores only the key; the URL comes from the environment, per run
 	res = h.run("auth", "login", "--api-key", goodKey)
