@@ -27,7 +27,7 @@ The installers put `chainstack` in `~/.local/bin` (Windows:
 download's checksum. They also check its signature when [cosign](https://docs.sigstore.dev)
 is installed, or its build attestation when the [GitHub CLI](https://cli.github.com) is
 installed and logged in. Set `CHAINSTACK_REQUIRE_SIGNATURE=1` to fail unless the signature
-is checked. Pass a version to install that one: `sh -s -- v0.1.0`.
+is checked. Pass a version to install that one: `sh -s -- v1.0.0`.
 
 Or download from [Releases](https://github.com/chainstack/cli/releases), and
 [verify it](#verify-a-release):
@@ -92,11 +92,12 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive and package has a GitHub build attestation. Download the files into one
-folder and run, in it:
+and each archive and package has a GitHub build attestation. The 1.0.0 release candidates,
+built while the repository was private, have the signature but no build attestation.
+Download the files into one folder and run, in it:
 
 ```sh
-VERSION=v0.1.0
+VERSION=v1.0.0
 cosign verify-blob checksums.txt \
   --bundle checksums.txt.sigstore.json \
   --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \

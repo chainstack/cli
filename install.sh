@@ -2,7 +2,7 @@
 # Install chainstack, the Chainstack Platform CLI, on Linux or macOS.
 #
 #   curl -fsSL https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.sh | sh -s -- v0.1.0
+#   curl -fsSL https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.sh | sh -s -- v1.0.0
 #
 # It downloads the release archive for this OS and CPU from GitHub Releases,
 # checks it against the release's checksums.txt, and installs the binary.
@@ -14,7 +14,7 @@
 # unless CHAINSTACK_REQUIRE_SIGNATURE is set or the mirror is plain http.
 #
 # Environment:
-#   CHAINSTACK_VERSION            the version to install, as in v0.1.0 (default: the latest)
+#   CHAINSTACK_VERSION            the version to install, as in v1.0.0 (default: the latest)
 #   CHAINSTACK_INSTALL_DIR        where to put the binary (default: ~/.local/bin)
 #   CHAINSTACK_REQUIRE_SIGNATURE  1 (or true, yes) to fail unless the signature is checked
 #                                 (default: 0)
@@ -114,11 +114,11 @@ latest_version() {
     PROTO="=https"
     if have curl; then
         url=$(curl -fsSLI --proto =https --proto-redir =https -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest") ||
-            fail "couldn't look up the latest release; pass a version, as in: sh -s -- v0.1.0"
+            fail "couldn't look up the latest release; pass a version, as in: sh -s -- v1.0.0"
         echo "${url##*/}"
     else
         download "https://api.github.com/repos/${REPO}/releases/latest" "$tmp/latest.json" ||
-            fail "couldn't look up the latest release; pass a version, as in: sh -s -- v0.1.0"
+            fail "couldn't look up the latest release; pass a version, as in: sh -s -- v1.0.0"
         sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$tmp/latest.json" | head -n 1
     fi
 }
@@ -181,7 +181,7 @@ main() {
     case "$version" in
         v[0-9]*.[0-9]*.[0-9]*) ;;
         [0-9]*.[0-9]*.[0-9]*) version="v$version" ;;
-        *) fail "not a version: '$version'; pass one such as v0.1.0" ;;
+        *) fail "not a version: '$version'; pass one such as v1.0.0" ;;
     esac
     # Only these characters, checked with a sentinel so a trailing newline,
     # which $(...) would drop, counts too.
