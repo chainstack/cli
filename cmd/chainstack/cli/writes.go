@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -275,15 +276,24 @@ func sentOrUnreadable(raw json.RawMessage, err error) error {
 	return nil
 }
 
-// cleanID trims an id, as it's used from then on, and refuses one that would
-// change the request's path rather than name a resource in it. list is the
-// command that lists the ids, for the hint.
+// idPattern is what every Platform id is made of: letters, digits and -, as
+// in ND-123-456-789, PR-123-456 or CC-0016.
+var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
+// cleanID trims an id, as it's used from then on, and refuses anything but
+// letters, digits and -, before any request: a / or .. in an id would change
+// the request's path, and the API resolves an escaped one, so it would reach
+// another resource. The message doesn't repeat the id: what was typed there
+// may be an API key. list is the command that lists the ids, for the hint.
 func cleanID(kind, list string, id *string) error {
 	*id = strings.TrimSpace(*id)
-	switch *id {
-	case "", ".", "..":
-		return chainstack.Invalid(fmt.Sprintf("%q isn't a %s id", *id, kind),
-			fmt.Sprintf("Pass a %s id, as listed by `%s`.", kind, list))
+	hint := fmt.Sprintf("Pass a %s id, as listed by `%s`.", kind, list)
+	switch {
+	case *id == "":
+		return chainstack.Invalid(fmt.Sprintf("the %s id is empty", kind), hint)
+	case !idPattern.MatchString(*id):
+		return chainstack.Invalid(fmt.Sprintf(
+			"the %s id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -", kind), hint)
 	}
 	return nil
 }

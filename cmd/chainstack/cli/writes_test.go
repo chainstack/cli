@@ -646,7 +646,8 @@ func TestWrites_NamesAndHints(t *testing.T) {
 
 	api.set(func(api *projectsAPI) { api.failWrite = "" })
 	res = h.run("projects", "update", "PR/1", "--name", "x", "--dry-run")
-	assert.Contains(t, res.out, `"path":"/v2/projects/PR%2F1/"`, "the path the request would use")
+	assert.Equal(t, 1, res.code, "an id with / is refused, not escaped into the path")
+	assert.Empty(t, res.out)
 }
 
 func TestProjectsDelete_ThePromptIsTerminalSafe(t *testing.T) {

@@ -126,6 +126,9 @@ func (a *app) runProjectsList(cmd *cobra.Command, opts *projectsListOptions) err
 }
 
 func (a *app) runProjectsGet(cmd *cobra.Command, args []string) error {
+	if err := cleanID("project", "chainstack projects list", &args[0]); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err

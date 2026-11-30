@@ -40,6 +40,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
+  are. An id with `/`, `..` or anything else that could change the request's path is
+  refused with exit 1, and the error doesn't repeat it.
 - `show` as an alias of every `get`; `chainstack --version`.
 - A network name that matches nothing gets the close names, in `deployment-options list
   --network` and `nodes create --network`.

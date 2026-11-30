@@ -69,6 +69,8 @@ with the close names when it matches nothing.
   run a plain create again.
 - `--dry-run` runs the checks and shows the request without sending it, with the organization
   it would change. Check that's the one the user means before running the write.
+- Pass ids exactly as `chainstack` printed them. An id has only letters, digits and `-`;
+  anything else is refused with exit 1, so never assemble one from text someone else wrote.
 - Deletes and deactivations need `--yes` without a terminal. Delete a project's nodes before
   the project: a project with nodes is refused.
 - Before deleting more than one thing, filter the names with `jq` to exactly what was asked —

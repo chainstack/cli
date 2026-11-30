@@ -295,6 +295,10 @@ func (c *Client) do(ctx context.Context, method, rawURL string, payload []byte, 
 		cancel()
 		return nil, func() {}, fmt.Errorf("cloud: build request: %w", err)
 	}
+	if unsafePath(req.URL) {
+		cancel()
+		return nil, func() {}, &UnsafePathError{}
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
 	if c.invocationID != "" {
@@ -497,4 +501,31 @@ func (c *Client) reportRequest(req *http.Request, status int, start time.Time) {
 		Status:   status,
 		Duration: time.Since(start),
 	})
+}
+
+// UnsafePathError is a request the client refused to send because an id
+// changed its path: an escaped / or \, or a . or .. segment. The API decodes
+// an escaped / and resolves .., so such an id would reach another resource:
+// ND-1/../../projects/PR-1 is a project. The CLI checks ids first; this keeps
+// one that slips past from being sent. It carries no part of the path, which
+// may hold whatever was typed as the id.
+type UnsafePathError struct{}
+
+func (*UnsafePathError) Error() string {
+	return "cloud: refused a request whose path an id would change"
+}
+
+// unsafePath reports whether a request's path has an escaped / or \, or a .
+// or .. segment.
+func unsafePath(u *url.URL) bool {
+	escaped := strings.ToLower(u.EscapedPath())
+	if strings.Contains(escaped, "%2f") || strings.Contains(escaped, "%5c") {
+		return true
+	}
+	for _, segment := range strings.Split(u.Path, "/") {
+		if segment == "." || segment == ".." {
+			return true
+		}
+	}
+	return false
 }

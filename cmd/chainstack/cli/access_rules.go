@@ -100,6 +100,9 @@ func (a *app) runAccessRulesList(cmd *cobra.Command, nodeID string, opts *access
 	if err := checkLimit(opts.limit); err != nil {
 		return err
 	}
+	if err := cleanID("node", "chainstack nodes list", &nodeID); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err
@@ -139,6 +142,12 @@ func anyActive(rules []json.RawMessage) bool {
 }
 
 func (a *app) runAccessRulesGet(cmd *cobra.Command, args []string) error {
+	if err := cleanID("node", "chainstack nodes list", &args[0]); err != nil {
+		return err
+	}
+	if err := cleanID("rule", "chainstack access-rules list "+shellQuote(args[0]), &args[1]); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err

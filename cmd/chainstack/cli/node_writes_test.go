@@ -611,7 +611,7 @@ func TestNodeWrites_IDsNamesAndCase(t *testing.T) {
 	} {
 		res = h.run(args...)
 		assert.Equal(t, 1, res.code, args)
-		assert.Contains(t, errorOf(t, res.err)["message"], "isn't a", args)
+		assert.Contains(t, errorOf(t, res.err)["message"], "has characters an id doesn't have", args)
 	}
 
 	token := strings.Repeat("t9", 16)

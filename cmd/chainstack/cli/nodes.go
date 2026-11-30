@@ -377,6 +377,9 @@ func (a *app) warnV1Missing(missing, total int) {
 }
 
 func (a *app) runNodesGet(cmd *cobra.Command, id string, opts *nodesGetOptions) error {
+	if err := cleanID("node", "chainstack nodes list", &id); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err

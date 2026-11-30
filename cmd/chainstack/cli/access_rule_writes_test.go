@@ -264,7 +264,7 @@ func TestAccessRulesCreate_Checks(t *testing.T) {
 		{[]string{"ND-1", "--type", "cidr", "--value", "1.2.3.0/24"}, "invalid", `--type must be ip or origin, not "cidr"`},
 		{[]string{"ND-1", "--type", "ip"}, "invalid", "--value is required"},
 		{[]string{"ND-1", "--type", "ip", "--value", "  "}, "invalid", "--value is required"},
-		{[]string{"..", "--type", "ip", "--value", "1.2.3.4"}, "invalid", `".." isn't a node id`},
+		{[]string{"..", "--type", "ip", "--value", "1.2.3.4"}, "invalid", "the node id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
 	} {
 		res := h.run(append([]string{"access-rules", "create"}, tc.args...)...)
 		assert.Equal(t, 1, res.code, tc.args)
@@ -417,7 +417,7 @@ func TestAccessRulesUpdate(t *testing.T) {
 		{[]string{"NAR-1"}, "invalid", "nothing to change"},
 		{[]string{"NAR-1", "--status", "on"}, "invalid", `--status must be activated or deactivated, not "on"`},
 		{[]string{"NAR-1", "--value", ""}, "invalid", "--value can't be empty"},
-		{[]string{".", "--status", "activated"}, "invalid", `"." isn't a rule id`},
+		{[]string{".", "--status", "activated"}, "invalid", "the rule id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
 		{[]string{"NAR-404", "--status", "activated"}, "not_found", "node ND-1 has no access rule NAR-404"},
 	} {
 		res = h.run(append([]string{"access-rules", "update", "ND-1"}, tc.args...)...)

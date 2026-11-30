@@ -116,6 +116,13 @@ func FromAPI(err error) *Error {
 		}
 		return &Error{Code: CodeIncompleteList, Message: message, Hint: "Run the command again.", Exit: ExitTransient, Err: err}
 	}
+	var unsafe *cloudapi.UnsafePathError
+	if errors.As(err, &unsafe) {
+		return &Error{
+			Code: CodeInvalid, Message: "an id would change the request's path, so nothing was sent",
+			Hint: "Pass an id as chainstack lists it: only letters, digits and -.", Exit: ExitInvalid, Err: err,
+		}
+	}
 	var redirect *cloudapi.RedirectError
 	if errors.As(err, &redirect) {
 		return &Error{
