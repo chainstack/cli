@@ -88,10 +88,13 @@ two creates of the same name at the same moment: both can pass the check.
 --wait reads the node every 5 seconds until it's running (exit 0), failed
 (exit 1), or --timeout passes (exit 2). If the API doesn't confirm the create —
 no answer within 2 minutes, a dropped connection, or a server error — create
-looks for the node in the project for up to 2 more minutes. With
---reuse-existing, a node it finds by that name is returned (exit 0). Otherwise
-it exits 2 with outcome "unknown", naming the node it found, to check before
-running create again. --dry-run runs the checks and prints the request.`,
+looks for the node in the project for up to 2 more minutes; with
+--allow-duplicate it doesn't. With --reuse-existing, a node it finds by that
+name is returned (exit 0). Otherwise it exits 2 with outcome "unknown", naming
+the node it found, to check before running create again. Ctrl-C exits 130,
+with the same outcome. When the error says whether the node was made isn't
+known, wait a few minutes before checking: the API can take minutes to finish
+a create. --dry-run runs the checks and prints the request.`,
 		Example: `  chainstack nodes create --name my-node --project PR-123-456-789 --network ethereum-mainnet
   chainstack nodes create --name my-node --project PR-123-456-789 --network ethereum-mainnet --dry-run
   chainstack nodes create --name my-node --project PR-123-456-789 --network ethereum-mainnet --wait --show-credentials`,
@@ -230,9 +233,12 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 		if e.Outcome != chainstack.OutcomeUnknown {
 			return e
 		}
-		if opts.allowDuplicate || cmd.Context().Err() != nil {
+		if cmd.Context().Err() != nil { // after Ctrl-C, no time to look
+			return interruptedBeforeLooking(e, err, check)
+		}
+		if opts.allowDuplicate {
 			// With --allow-duplicate there's no list of the nodes there before to
-			// tell them apart; after Ctrl-C, no time to look.
+			// tell them apart.
 			if !accepted(err) {
 				e.Hint = waitThenCheck(check)
 			}
@@ -248,14 +254,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 		switch {
 		case cmd.Context().Err() != nil:
 			// Ctrl-C ended the search early, so it says nothing about the node.
-			e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
-			e.Message += "; interrupted while looking for the node, so whether it was made isn't known"
-			e.Hint = waitThenCheck(check)
-			if found != "" {
-				e.ResourceID = found
-				e.Message += fmt.Sprintf("; a node named %q had appeared: %s, probably this one", opts.name, found)
-				e.Hint = "Run `chainstack nodes get " + shellQuote(found) + "` to check it before running create again."
-			}
+			return interruptedSearch(e, err, "node", check, ids)
 		case found != "" && opts.reuseExisting:
 			// The caller made the name the node's identity, so the node with
 			// that name is the one asked for, whoever's create made it.
@@ -274,6 +273,8 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 				len(ids), opts.name, strings.Join(ids, ", "))
 			e.Hint = fmt.Sprintf("Run `chainstack nodes list --project %s --name %s` to check them. Don't run create again.",
 				shellQuote(opts.project), shellQuote(opts.name))
+		case !looked && accepted(err): // the API said yes: keep its "don't run this again"
+			e.Message += "; looking for the node failed too"
 		case !looked:
 			e.Message += "; looking for the node failed too, so whether it was made isn't known"
 			e.Hint = waitThenCheck(check)
@@ -302,6 +303,9 @@ func (a *app) returnExisting(cmd *cobra.Command, client *cloudapi.Client, curren
 ) error {
 	node, err := client.GetNodeRaw(cmd.Context(), id)
 	if err != nil {
+		if cmd.Context().Err() != nil {
+			return interruptedReturning("node", id)
+		}
 		e := apiError(err, current)
 		e.ResourceID = id
 		return e
@@ -485,7 +489,7 @@ func (a *app) nodesNamed(cmd *cobra.Command, client *cloudapi.Client, project, n
 	var ids []string
 	for _, raw := range list.Items {
 		var n struct{ ID, Name, Project string }
-		if json.Unmarshal(raw, &n) == nil && strings.EqualFold(n.Project, project) && n.Name == name {
+		if json.Unmarshal(raw, &n) == nil && n.ID != "" && strings.EqualFold(n.Project, project) && n.Name == name {
 			ids = append(ids, n.ID)
 		}
 	}

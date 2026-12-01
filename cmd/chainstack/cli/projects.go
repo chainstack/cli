@@ -173,8 +173,10 @@ connection, or a server error — create looks for a new project with the name
 for up to 2 more minutes. With --reuse-existing, one that appears is returned
 (exit 0). Otherwise it exits 2 with outcome "unknown": the project may or may
 not exist, and one that appeared is named as resource_id, probably this
-create's, to check before running create again. --dry-run says whether the
-name is in use and prints the request.`,
+create's, to check before running create again. Ctrl-C exits 130, with the
+same outcome. When the error says whether the project was made isn't known,
+wait a few minutes before checking. --dry-run says whether the name is in use
+and prints the request.`,
 		Example: `  chainstack projects create --name staging
   chainstack projects create --name staging --description "CI nodes" --dry-run`,
 		Args: noArgs,
@@ -358,6 +360,9 @@ func (a *app) projectRenameCheck(cmd *cobra.Command, client *cloudapi.Client, cu
 func (a *app) returnProject(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string) error {
 	project, err := client.GetProjectRaw(cmd.Context(), id)
 	if err != nil {
+		if cmd.Context().Err() != nil {
+			return interruptedReturning("project", id)
+		}
 		e := apiError(err, current)
 		e.ResourceID = id
 		return e
@@ -537,10 +542,7 @@ func (a *app) unconfirmedProjectCreate(cmd *cobra.Command, client *cloudapi.Clie
 		return e
 	}
 	if cmd.Context().Err() != nil { // after Ctrl-C, no time to look
-		if !accepted(err) {
-			e.Hint = waitThenCheck(check)
-		}
-		return e
+		return interruptedBeforeLooking(e, err, check)
 	}
 	a.printer().Warning("The API didn't confirm the create. Looking for a project named %q for up to %s.",
 		opts.name, durationText(createSettleTimeout))
@@ -552,14 +554,7 @@ func (a *app) unconfirmedProjectCreate(cmd *cobra.Command, client *cloudapi.Clie
 	switch {
 	case cmd.Context().Err() != nil:
 		// Ctrl-C ended the search early, so it says nothing about the project.
-		e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
-		e.Message += "; interrupted while looking for the project, so whether it was made isn't known"
-		e.Hint = waitThenCheck(check)
-		if found != "" {
-			e.ResourceID = found
-			e.Message += fmt.Sprintf("; a project named %q had appeared: %s, probably this one", opts.name, found)
-			e.Hint = "Run `chainstack projects get " + shellQuote(found) + "` to check it before running create again."
-		}
+		return interruptedSearch(e, err, "project", check, ids)
 	case found != "" && opts.reuseExisting:
 		// The caller made the name the project's identity: --reuse-existing
 		// gets here only when no project had the name before.
@@ -573,10 +568,15 @@ func (a *app) unconfirmedProjectCreate(cmd *cobra.Command, client *cloudapi.Clie
 		e.Message += fmt.Sprintf("; a project named %q appeared after it: %s, probably this one", opts.name, found)
 		e.Hint = "Run `chainstack projects get " + shellQuote(found) + "` to check it, or run the same create with " +
 			"--reuse-existing to use it. Don't run create again without one of them."
+		if opts.allowDuplicate { // --reuse-existing would find the project that had the name before
+			e.Hint = "Run `chainstack projects get " + shellQuote(found) + "` to check it. Don't run create again."
+		}
 	case len(ids) > 1:
 		e.Message += fmt.Sprintf("; %d projects named %q appeared after it: %s, so which is this one isn't known",
 			len(ids), opts.name, strings.Join(ids, ", "))
 		e.Hint = "Run `" + check + "` to check them. Don't run create again."
+	case !looked && accepted(err): // the API said yes: keep its "don't run this again"
+		e.Message += "; looking for the project failed too"
 	case !looked:
 		e.Message += "; looking for the project failed too, so whether it was made isn't known"
 		e.Hint = waitThenCheck(check)
@@ -612,7 +612,7 @@ func (a *app) projectAppeared(cmd *cobra.Command, client *cloudapi.Client, name 
 		if looked {
 			ids = nil
 			for _, raw := range list.Items {
-				if id := idOf(raw); nameOf(raw) == name && !slices.Contains(before, id) {
+				if id := idOf(raw); id != "" && nameOf(raw) == name && !slices.Contains(before, id) {
 					ids = append(ids, id)
 				}
 			}

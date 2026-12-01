@@ -19,11 +19,19 @@ import (
 // in turn: "empty", "made" (the create has committed) or "503". onLook runs
 // after each list after the create.
 type searchAPI struct {
-	mu     sync.Mutex
-	posted int
-	looks  []string
-	looked int
-	onLook func(n int)
+	mu       sync.Mutex
+	posted   int
+	looks    []string
+	looked   int
+	onLook   func(n int)
+	answer   string // the create's answer: "" for a 500, "accepted" for a 201 with no resource, "hang500" for a 500 whose body never ends
+	slowRead bool   // reading back the project found hangs until the request is cancelled
+}
+
+func (s *searchAPI) counts() (posted, looked int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.posted, s.looked
 }
 
 func (s *searchAPI) look(w http.ResponseWriter, made []any) bool {
@@ -42,6 +50,8 @@ func (s *searchAPI) look(w http.ResponseWriter, made []any) bool {
 	case "made":
 		b, _ := json.Marshal(map[string]any{"count": len(made), "next": nil, "results": made})
 		_, _ = w.Write(b)
+	case "no-id": // a row with the name but no id: nothing to name
+		_, _ = w.Write([]byte(`{"count":1,"next":null,"results":[{"name":"eth-ci","project":"PR-1"},{"name":"staging"}]}`))
 	default:
 		_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
 	}
@@ -57,13 +67,32 @@ func newSearchAPI(t *testing.T, s *searchAPI) *fakeAPI {
 		case r.URL.Path == "/v2/projects/PR-1/":
 			_, _ = w.Write([]byte(`{"id":"PR-1","name":"ci"}`))
 		case r.URL.Path == "/v2/projects/PR-7/": // the project a held create made
+			if s.slowRead {
+				s.mu.Unlock()
+				<-r.Context().Done()
+				s.mu.Lock()
+				return
+			}
 			_, _ = w.Write([]byte(`{"id":"PR-7","name":"staging"}`))
 		case r.URL.Path == searchOptionsPath:
 			_, _ = w.Write([]byte(`{"options":[{"blockchain":"BC-1","cloud":"CC-0016","region":"global1","provider":"chainstack_global","protocol":"ethereum","network":"ethereum-sepolia-testnet","features":[]}]}`))
 		case r.Method == http.MethodPost:
 			s.posted++
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte(`{"error":{"code":"server_error","message":"Internal server error."}}`))
+			switch s.answer {
+			case "accepted":
+				w.WriteHeader(http.StatusCreated)
+				_, _ = w.Write([]byte(`{}`))
+			case "hang500":
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"error":`))
+				w.(http.Flusher).Flush()
+				s.mu.Unlock()
+				<-r.Context().Done() // the body never ends
+				s.mu.Lock()
+			default:
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"error":{"code":"server_error","message":"Internal server error."}}`))
+			}
 		case r.Method == http.MethodGet && r.URL.Path == nodesPath:
 			if !s.look(w, []any{map[string]any{"id": "ND-1", "name": "eth-ci", "project": "PR-1"}}) {
 				_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
@@ -157,7 +186,8 @@ func TestCreateSearch_ALastLookThatFailedIsNotANoAnswer(t *testing.T) {
 			assert.Contains(t, errObj["message"], "failed too, so whether it was made isn't known")
 			assert.NotContains(t, errObj["message"], "probably wasn't made")
 			assert.Contains(t, errObj["hint"], "Wait a few minutes, then run")
-			require.GreaterOrEqual(t, s.looked, 2, "it looked again after the empty look")
+			_, looked := s.counts()
+			require.GreaterOrEqual(t, looked, 2, "it looked again after the empty look")
 		})
 	}
 }
@@ -173,7 +203,8 @@ func TestCreateSearch_AProjectThatCommitsDuringTheSearchIsFound(t *testing.T) {
 	require.Equal(t, 0, res.code, res.err)
 	assert.Equal(t, "PR-7", decode(t, res.out)["id"])
 	assert.Contains(t, res.err, "Looking for a project named")
-	assert.Equal(t, 1, s.posted, "one create, never sent again")
+	posted, _ := s.counts()
+	assert.Equal(t, 1, posted, "one create, never sent again")
 }
 
 // A create the CLI couldn't look for — --allow-duplicate on a node — gets the
@@ -185,4 +216,79 @@ func TestCreateSearch_NoSearchMeansCheckLater(t *testing.T) {
 
 	assert.Equal(t, 2, res.code, res.err)
 	assert.Contains(t, errorOf(t, res.err)["hint"], "Wait a few minutes, then run `chainstack nodes list --project PR-1 --name eth-ci`")
+}
+
+// Ctrl-C during the search of a create the API accepted keeps the accepted
+// answer: it was made, so don't run it again. Only the exit changes, to 130.
+func TestCreateSearch_AnAcceptedCreateKeepsItsAnswerOnCtrlC(t *testing.T) {
+	s := &searchAPI{looks: []string{"empty"}, answer: "accepted"}
+	h := searchHarness(t, s)
+	ctrlCDuringTheSearch(t, s, h)
+
+	res := h.run("projects", "create", "--name", "staging")
+
+	assert.Equal(t, 130, res.code, res.err)
+	errObj := errorOf(t, res.err)
+	assert.Equal(t, "the API accepted the change, but its answer couldn't be read", errObj["message"])
+	assert.Contains(t, errObj["hint"], "don't run this again")
+}
+
+// Ctrl-C while the create reads back the project it found, or while a 5xx
+// answer's body is still arriving, exits 130 and never says to run it again.
+func TestCreateSearch_CtrlCAroundTheSearchExits130(t *testing.T) {
+	t.Run("reading back what was found", func(t *testing.T) {
+		t.Cleanup(cli.SetCreateSettle(time.Second, 5*time.Millisecond))
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		s := &searchAPI{looks: []string{"made"}, slowRead: true, onLook: func(int) {
+			go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+		}}
+		h := searchHarness(t, s)
+		h.ctx = ctx
+
+		res := h.run("projects", "create", "--name", "staging", "--reuse-existing")
+
+		assert.Equal(t, 130, res.code, res.err)
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "PR-7", errObj["resource_id"])
+		assert.Contains(t, errObj["hint"], "don't run create again")
+	})
+	t.Run("a 5xx body still arriving", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		go func() { time.Sleep(100 * time.Millisecond); cancel() }()
+		s := &searchAPI{looks: []string{"empty"}, answer: "hang500"}
+		h := searchHarness(t, s)
+		h.ctx = ctx
+
+		res := h.run(searchNodeCreate...)
+
+		assert.Equal(t, 130, res.code, res.err)
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "interrupted", errObj["code"])
+		assert.Contains(t, errObj["hint"], "Wait a few minutes, then run")
+	})
+}
+
+// A row with the name but no id names nothing, so the search goes on.
+func TestCreateSearch_ARowWithoutAnIDDoesNotEndTheSearch(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"nodes", searchNodeCreate},
+		{"projects", []string{"projects", "create", "--name", "staging"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(cli.SetCreateSettle(60*time.Millisecond, 5*time.Millisecond))
+			s := &searchAPI{looks: []string{"no-id"}}
+
+			res := searchHarness(t, s).run(tc.args...)
+
+			assert.Equal(t, 2, res.code, res.err)
+			assert.Contains(t, errorOf(t, res.err)["message"], "probably wasn't made", "no row with an id ever appeared")
+			_, looked := s.counts()
+			assert.Greater(t, looked, 1, "it kept looking")
+		})
+	}
 }

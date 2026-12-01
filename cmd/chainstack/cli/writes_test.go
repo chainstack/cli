@@ -310,8 +310,8 @@ func TestProjectsCreate_AnUnconfirmedCreate(t *testing.T) {
 		assert.Equal(t, "PR-1", errObj["resource_id"], "the new project, not the one there before")
 		assert.Equal(t, `the request was sent, but its answer didn't arrive; the change may or may not have been made; `+
 			`a project named "staging" appeared after it: PR-1, probably this one`, errObj["message"])
-		assert.Equal(t, "Run `chainstack projects get PR-1` to check it, or run the same create with --reuse-existing to use it. "+
-			"Don't run create again without one of them.", errObj["hint"])
+		assert.Equal(t, "Run `chainstack projects get PR-1` to check it. Don't run create again.", errObj["hint"],
+			"--reuse-existing would return PR-0, the project there before, so it isn't offered")
 	})
 	t.Run("--reuse-existing: a project that appeared is returned", func(t *testing.T) {
 		api := newProjectsAPI(t)

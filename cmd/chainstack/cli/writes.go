@@ -263,6 +263,51 @@ func waitThenCheck(check string) string {
 		"again: the API can take minutes to finish a create."
 }
 
+// interruptedSearch is a create's error when Ctrl-C ended the search for what
+// it may have made: exit 130. An accepted create keeps its answer — it was
+// made, don't run it again. Otherwise whether it was made isn't known: the
+// ids that had appeared are named, and the hint says to check later.
+func interruptedSearch(e *chainstack.Error, err error, kind, check string, ids []string) *chainstack.Error {
+	e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
+	if accepted(err) {
+		return e
+	}
+	e.Message += "; interrupted while looking for the " + kind + ", so whether it was made isn't known"
+	e.Hint = waitThenCheck(check)
+	switch {
+	case len(ids) == 1:
+		e.ResourceID = ids[0]
+		e.Message += fmt.Sprintf("; %s %s had appeared with the name, probably this one", kind, ids[0])
+		e.Hint = fmt.Sprintf("Run `chainstack %ss get %s` to check it before running create again.", kind, shellQuote(ids[0]))
+	case len(ids) > 1:
+		e.Message += fmt.Sprintf("; %d %ss had appeared with the name: %s", len(ids), kind, strings.Join(ids, ", "))
+	}
+	return e
+}
+
+// interruptedBeforeLooking is a create's error when Ctrl-C came before the
+// search could start, such as while an error's body was read: exit 130.
+func interruptedBeforeLooking(e *chainstack.Error, err error, check string) *chainstack.Error {
+	if e.Code != chainstack.CodeInterrupted {
+		e.Message += "; interrupted before it could be looked for"
+	}
+	e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
+	if !accepted(err) {
+		e.Hint = waitThenCheck(check)
+	}
+	return e
+}
+
+// interruptedReturning is the error for Ctrl-C while a create read back the
+// resource it found with the name: it exists, so the hint is to look at it.
+func interruptedReturning(kind, id string) *chainstack.Error {
+	return &chainstack.Error{
+		Code: chainstack.CodeInterrupted, Exit: chainstack.ExitInterrupted, ResourceID: id,
+		Message: fmt.Sprintf("interrupted while reading %s %s, which has the name", kind, id),
+		Hint:    fmt.Sprintf("Run `chainstack %ss get %s` to see it; don't run create again.", kind, shellQuote(id)),
+	}
+}
+
 // accepted reports whether a write failed only in its answer: a 2xx arrived,
 // so the API made the change, but the answer couldn't be read.
 func accepted(err error) bool {
