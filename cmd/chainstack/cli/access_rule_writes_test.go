@@ -260,11 +260,11 @@ func TestAccessRulesCreate_Checks(t *testing.T) {
 		args          []string
 		code, message string
 	}{
-		{[]string{"ND-1", "--value", "1.2.3.4"}, "invalid", `--type must be ip or origin, not ""`},
-		{[]string{"ND-1", "--type", "cidr", "--value", "1.2.3.0/24"}, "invalid", `--type must be ip or origin, not "cidr"`},
+		{[]string{"ND-1", "--value", "1.2.3.4"}, "invalid", "--type must be ip or origin"},
+		{[]string{"ND-1", "--type", "cidr", "--value", "1.2.3.0/24"}, "invalid", "--type must be ip or origin"},
 		{[]string{"ND-1", "--type", "ip"}, "invalid", "--value is required"},
 		{[]string{"ND-1", "--type", "ip", "--value", "  "}, "invalid", "--value is required"},
-		{[]string{"..", "--type", "ip", "--value", "1.2.3.4"}, "invalid", `".." isn't a node id`},
+		{[]string{"..", "--type", "ip", "--value", "1.2.3.4"}, "invalid", "the node id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
 	} {
 		res := h.run(append([]string{"access-rules", "create"}, tc.args...)...)
 		assert.Equal(t, 1, res.code, tc.args)
@@ -326,7 +326,7 @@ func TestAccessRulesCreate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "create", "ND-1", "--type", "origin", "--value", "example.org", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/","body":{"type":"origin","value":"example.org"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 2 access rules, 1 activated"},
@@ -415,9 +415,9 @@ func TestAccessRulesUpdate(t *testing.T) {
 		code, message string
 	}{
 		{[]string{"NAR-1"}, "invalid", "nothing to change"},
-		{[]string{"NAR-1", "--status", "on"}, "invalid", `--status must be activated or deactivated, not "on"`},
+		{[]string{"NAR-1", "--status", "on"}, "invalid", "--status must be activated or deactivated"},
 		{[]string{"NAR-1", "--value", ""}, "invalid", "--value can't be empty"},
-		{[]string{".", "--status", "activated"}, "invalid", `"." isn't a rule id`},
+		{[]string{".", "--status", "activated"}, "invalid", "the rule id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -"},
 		{[]string{"NAR-404", "--status", "activated"}, "not_found", "node ND-1 has no access rule NAR-404"},
 	} {
 		res = h.run(append([]string{"access-rules", "update", "ND-1"}, tc.args...)...)
@@ -479,7 +479,7 @@ func TestAccessRulesUpdate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "update", "ND-1", "NAR-1", "--status", "activated", "--value", "b.com", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/access-rules/NAR-1/","body":{"value":"b.com","status":"activated"}},
 		"checks":[
 			{"name":"rule_exists","result":"pass","detail":"NAR-1 is origin a.com, deactivated"},
@@ -584,7 +584,7 @@ func TestAccessRulesSetStatus(t *testing.T) {
 
 	res := h.run("access-rules", "set-status", "ND-1", "--status", "activated", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/bulk-update-status/","body":{"status":"activated"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 3 access rules, 0 activated"},

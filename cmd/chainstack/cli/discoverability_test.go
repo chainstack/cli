@@ -79,12 +79,12 @@ func TestFlagMistakes_NameTheFix(t *testing.T) {
 		message string
 		hint    string
 	}{
-		{[]string{"deployment-options", "list", "--markdown"}, "unknown flag: --markdown", "Pass -o markdown; only JSON has a shorthand flag, --json."},
-		{[]string{"nodes", "list", "--YAML"}, "unknown flag: --YAML", "Pass -o yaml; only JSON has a shorthand flag, --json."},
-		{[]string{"nodes", "list", "--naem", "x"}, "unknown flag: --naem", "Did you mean --name?"},
-		{[]string{"nodes", "create", "--reuse-existin"}, "unknown flag: --reuse-existin", "Did you mean --reuse-existing?"},
-		{[]string{"nodes", "list", "--zzzzzz"}, "unknown flag: --zzzzzz", "Run `chainstack nodes list --help` for usage."},
-		{[]string{"deployment-options", "list", "-o", "--markdown"}, `unknown output format "--markdown" in --output`, "Pass -o markdown, without the dashes."},
+		{[]string{"deployment-options", "list", "--markdown"}, "unknown flag", "Pass -o markdown; only JSON has a shorthand flag, --json."},
+		{[]string{"nodes", "list", "--YAML"}, "unknown flag", "Pass -o yaml; only JSON has a shorthand flag, --json."},
+		{[]string{"nodes", "list", "--naem", "x"}, "unknown flag", "Did you mean --name?"},
+		{[]string{"nodes", "create", "--reuse-existin"}, "unknown flag", "Did you mean --reuse-existing?"},
+		{[]string{"nodes", "list", "--zzzzzz"}, "unknown flag", "Run `chainstack nodes list --help` for usage."},
+		{[]string{"deployment-options", "list", "-o", "--markdown"}, "unknown output format in --output", "Pass -o markdown, without the dashes."},
 		{[]string{"deployment-options", "list", "table"}, "`chainstack deployment-options list` takes no arguments: \"table\" is an output format", "Pass -o table."},
 		{[]string{"nodes", "list", "abcd1234.a-secret"}, "`chainstack nodes list` takes no arguments (got 1, not shown in case one is a secret)", "Run `chainstack nodes list --help` for usage."},
 	} {

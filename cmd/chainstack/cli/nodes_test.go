@@ -52,7 +52,7 @@ func (n testNode) v1() json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{"id":%q,"name":%q,"organization":{"id":"RG-1"},"network":"NW-1",`+
 		`"type":%q,"role":"peer","configuration":{"client":%q,"archive":%t},`+
 		`"details":{"mode":"full","auth_username":"user","auth_password":%q,"auth_key":%q},`+
-		`"created_at":%q,"creator":{"id":"UR-1","email":"dev@example.com"}}`,
+		`"created_at":%q,"creator":{"id":"UR-1","email":"dev@example.com","first_name":"Dev","last_name":"Eloper"}}`,
 		n.id, n.name, n.kind, n.client, n.archive, nodePassword, n.key(), n.created))
 }
 
@@ -209,7 +209,7 @@ func TestNodesList_JoinsV2AndV1(t *testing.T) {
 	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v0","items":[{"id":"ND-1","name":"eth-main","status":"running",`+
 		`"project":"PR-1","protocol":"ethereum","network":"ethereum-mainnet","blockchain":"BC-1","cloud":"CC-0016",`+
 		`"region":"global1","provider":"chainstack_global","type":"global","role":"peer","archive":false,"client":"geth",`+
-		`"created_at":"2026-03-01T00:00:00Z","creator":{"id":"UR-1","email":"dev@example.com"},"api_namespaces":["eth"],`+
+		`"created_at":"2026-03-01T00:00:00Z","creator":{"id":"UR-1","kind":"console"},"api_namespaces":["eth"],`+
 		`"https_endpoint":"https://nd-1.p2pify.com/****","wss_endpoint":"wss://ws-nd-1.p2pify.com/****","grpc_x_token":"****",`+
 		`"auth_username":"user","auth_password":"****","auth_key":"****"}`), res.out)
 	node2 := items(t, res.out)[1]
@@ -419,7 +419,7 @@ func TestNodesGet(t *testing.T) {
 	require.Equal(t, 0, res.code, res.err)
 	assert.Contains(t, res.out, "HTTPS ENDPOINT")
 	assert.Contains(t, res.out, "AUTH KEY")
-	assert.Regexp(t, `(?m)^CREATOR +dev@example.com$`, res.out, "the creator's email, not the object")
+	assert.Regexp(t, `(?m)^CREATOR +console$`, res.out, "who made it, without the person's email")
 	assert.NotContains(t, res.out, "ROLE", "peer on every node")
 	assertNoCredentials(t, res.out)
 	res = h.run("nodes", "get", "ND-2", "-o", "table", "--fields", "role")

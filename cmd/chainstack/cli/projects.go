@@ -59,11 +59,14 @@ func (a *app) newProjectsListCmd() *cobra.Command {
 		Short: "List the organization's projects",
 		Long: `list returns every project in the organization, fetching all pages; --limit
 returns only the first n. Each project is the API's JSON, fields in the API's
-order.
+order, except creator.
 
 Fields: id, name, description, networks, creator and created_at. The JSON
 also has type and, on some old projects, members: left over from a kind of
 project that can no longer be created, they don't change what a project can do.
+
+creator says who made it: its id, its kind (api_key, console or unknown) and,
+for an API key, the key's name. A person's email and name are never shown.
 
 The table shows ID, NAME, NETWORKS and CREATED; --wide adds DESCRIPTION and
 CREATOR.
@@ -95,7 +98,8 @@ func (a *app) newProjectsGetCmd() *cobra.Command {
 		Aliases: []string{"show"},
 		Short:   "Show a project",
 		Long: `get returns one project by its id, as the API's JSON with every field the API
-sends.`,
+sends, except creator: its id, its kind (api_key, console or unknown) and, for
+an API key, the key's name, never a person's email or name.`,
 		Example: `  chainstack projects get PR-123-456-789
   chainstack projects get PR-123-456-789 -o json --fields name,networks`,
 		Args: cobra.ExactArgs(1),
@@ -122,6 +126,9 @@ func (a *app) runProjectsList(cmd *cobra.Command, opts *projectsListOptions) err
 }
 
 func (a *app) runProjectsGet(cmd *cobra.Command, args []string) error {
+	if err := cleanID("project", "chainstack projects list", &args[0]); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err
@@ -293,7 +300,7 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 		})
 	}
 	if opts.dryRun {
-		return a.printDryRun(http.MethodPost, "/v2/projects/", body, []check{duplicate})
+		return a.printDryRun(cmd, current, http.MethodPost, "/v2/projects/", body, []check{duplicate})
 	}
 	if duplicate.err != nil {
 		return duplicate.err
@@ -418,7 +425,7 @@ func (a *app) runProjectsUpdate(cmd *cobra.Command, id string, opts *projectsUpd
 		checks = append(checks, clash)
 	}
 	if opts.dryRun {
-		return a.printDryRun(http.MethodPatch, "/v2/projects/"+url.PathEscape(id)+"/", body, checks)
+		return a.printDryRun(cmd, current, http.MethodPatch, "/v2/projects/"+url.PathEscape(id)+"/", body, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -463,7 +470,7 @@ func (a *app) runProjectsDelete(cmd *cobra.Command, id string, opts *writeOption
 			}
 			checks = append(checks, empty)
 		}
-		return a.printDryRun(http.MethodDelete, "/v2/projects/"+url.PathEscape(id)+"/", nil, checks)
+		return a.printDryRun(cmd, current, http.MethodDelete, "/v2/projects/"+url.PathEscape(id)+"/", nil, checks)
 	}
 	project, err := client.GetProjectRaw(cmd.Context(), id)
 	if err != nil {

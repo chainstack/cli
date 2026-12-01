@@ -14,12 +14,18 @@ The first release of chainstack, the command-line interface for the Chainstack P
 
 - `auth login`, `logout` and `status` (alias `whoami`): an API key from the console, checked
   and stored in `~/.config/chainstack/config.yaml` (mode 0600), or `CHAINSTACK_API_KEY`.
-  Every command warns when `CHAINSTACK_API_KEY` overrides a different stored key.
+  Every command warns when `CHAINSTACK_API_KEY` overrides a different stored key. In a
+  terminal, `auth login` prompts even when `CHAINSTACK_API_KEY` is set, so an exported key
+  that no longer works doesn't block signing in.
 - `nodes list`, `get`, `create`, `update` and `delete`. `create --network ethereum-mainnet`
   makes a Global Node; `--wait` waits until it's running; `--reuse-existing` makes running
   the same create again safe. Deleting a node created in the console, rather than with an
   API key, needs `--allow-console-created` outside a terminal.
 - `projects list`, `get`, `create`, `update` and `delete`.
+- `creator` on nodes and projects says who made one: its id, its kind (`api_key`,
+  `console` or `unknown`) and, for an API key, the key's name. The API also sends the
+  person's email and name; the CLI never shows them, so output pasted into a chat or kept
+  in a CI log carries no personal data.
 - `deployment-options list`: what the organization can deploy, by network.
 - `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
   about what a change opens or closes.
@@ -29,10 +35,18 @@ The first release of chainstack, the command-line interface for the Chainstack P
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
   SIGTERM, saying whether a write that was sent may have been made).
-- `--dry-run` on every write; confirmation before every delete and deactivation.
+- `--dry-run` on every write: the checks, the request, and the organization it would
+  change; confirmation before every delete and deactivation.
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
+  flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
+  `--fields` entry is named by its flag and position; a config file that can't be parsed
+  gives its line, never its content.
+- Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
+  are. An id with `/`, `..` or anything else that could change the request's path is
+  refused with exit 1, and the error doesn't repeat it.
 - `show` as an alias of every `get`; `chainstack --version`.
 - A network name that matches nothing gets the close names, in `deployment-options list
   --network` and `nodes create --network`.
@@ -42,7 +56,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   groups one run's requests.
 - Installers for Linux, macOS and Windows that download over HTTPS only and check the
   checksum, and the Sigstore signature or GitHub build attestation when cosign or the
-  GitHub CLI is installed.
+  GitHub CLI is installed. A `CHAINSTACK_DOWNLOAD_URL` mirror must start with `https://`,
+  or `http://`, which then needs the signature; anything else is refused before any
+  download.
 - Release files named for the systems they're for (`macOS_universal`, `linux_x86_64`,
   `windows_arm64` and so on), each archive holding only the binary, and `.deb`, `.rpm` and
   Arch Linux packages. The installers fetch these names, so they can't install

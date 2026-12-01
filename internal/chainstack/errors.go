@@ -81,6 +81,14 @@ func Invalid(message, hint string) *Error {
 	return &Error{Code: CodeInvalid, Message: message, Hint: hint, Exit: ExitInvalid}
 }
 
+// UnknownField is the error for a --fields entry the result doesn't have. It
+// names the entry by its position, not its text: what was typed there may be
+// an API key. position counts from 0.
+func UnknownField(position int, available []string) *Error {
+	return Invalid(fmt.Sprintf("unknown field in --fields (entry %d)", position+1),
+		"Available fields: "+strings.Join(available, ", ")+".")
+}
+
 // NotLoggedIn is the failure for a command that needs a key and has none.
 func NotLoggedIn() *Error {
 	return &Error{
@@ -115,6 +123,14 @@ func FromAPI(err error) *Error {
 			message += fmt.Sprintf(" (next: %q)", incomplete.Next) // quoted: it comes from the server
 		}
 		return &Error{Code: CodeIncompleteList, Message: message, Hint: "Run the command again.", Exit: ExitTransient, Err: err}
+	}
+	var unsafe *cloudapi.UnsafePathError
+	if errors.As(err, &unsafe) {
+		return &Error{
+			Code: CodeInvalid, Message: "the request's path has an escaped / or \\, or a . or .. segment, so nothing was sent",
+			Hint: "Pass ids as chainstack lists them, only letters, digits and -, and check CHAINSTACK_API_URL.",
+			Exit: ExitInvalid, Err: err,
+		}
 	}
 	var redirect *cloudapi.RedirectError
 	if errors.As(err, &redirect) {

@@ -40,6 +40,9 @@ type fakeAPI struct {
 func newFakeAPI(t *testing.T, handler http.HandlerFunc) *fakeAPI {
 	t.Helper()
 	api := &fakeAPI{}
+	if handler != nil {
+		handler = withOrganization(handler)
+	}
 	if handler == nil {
 		handler = func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -62,6 +65,30 @@ func newFakeAPI(t *testing.T, handler http.HandlerFunc) *fakeAPI {
 	}))
 	t.Cleanup(api.Close)
 	return api
+}
+
+// withOrganization lets a test's own fake API leave GET /v2/organization/
+// out: a dry run reads it to name the organization, and a handler that
+// answers 404 there gets a default organization instead. A handler that
+// serves the organization keeps its answer.
+func withOrganization(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != organizationPath {
+			handler(w, r)
+			return
+		}
+		rec := httptest.NewRecorder()
+		handler(rec, r)
+		if rec.Code == http.StatusNotFound {
+			_, _ = w.Write([]byte(`{"id":"RG-123456","name":"Acme"}`))
+			return
+		}
+		for key, values := range rec.Header() {
+			w.Header()[key] = values
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(rec.Body.Bytes())
+	}
 }
 
 type failingWriter struct{}
@@ -313,7 +340,7 @@ func TestLogin_StoresNoAPIURL(t *testing.T) {
 	// --api-url is gone: CHAINSTACK_API_URL is the one way to point a run elsewhere
 	res := h.run("auth", "login", "--api-key", goodKey, "--api-url", api.URL)
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag: --api-url")
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag")
 
 	// A login stores only the key; the URL comes from the environment, per run
 	res = h.run("auth", "login", "--api-key", goodKey)
@@ -334,7 +361,7 @@ func TestLogin_StoresNoAPIURL(t *testing.T) {
 	requests := api.requests
 	res = h.run("auth", "login", "--api-key", goodKey)
 	assert.Equal(t, 1, res.code)
-	assert.Equal(t, `CHAINSTACK_API_URL "api.chainstack.com" isn't an http or https URL`, errorOf(t, res.err)["message"])
+	assert.Equal(t, "CHAINSTACK_API_URL isn't an http or https URL", errorOf(t, res.err)["message"])
 	assert.Equal(t, requests, api.requests)
 }
 

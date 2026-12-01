@@ -117,3 +117,75 @@ func TestKeyLabel_NeverShowsAValueThatIsntAKey(t *testing.T) {
 	assert.NotContains(t, res.err, "hunter")
 	assert.Contains(t, res.err, "CHAINSTACK_API_KEY is set, but not to an API key, so commands refuse it")
 }
+
+func TestEnvKey_ARejectedExportedKeyDoesntBlockLogin(t *testing.T) {
+	const revoked = "r3v0ked1.no-longer-valid"
+	api := newFakeAPI(t, nil)
+
+	t.Run("a terminal prompts even with CHAINSTACK_API_KEY set", func(t *testing.T) {
+		// Given a key exported in the shell profile that the API no longer accepts
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = revoked
+		h.inTTY, h.errTTY, h.secret = true, true, goodKey
+
+		// When the person runs auth login at a terminal
+		res := h.run("auth", "login", "-o", "table")
+
+		// Then it prompts, stores the pasted key, and says the export still wins
+		require.Equal(t, 0, res.code, res.err)
+		assert.Contains(t, res.err, "Chainstack API key:")
+		assert.Contains(t, res.err, "CHAINSTACK_API_KEY is set (key r3v0ked1…), so commands use it, not the key just stored (abc123…).")
+		assert.NotContains(t, res.out+res.err, "no-longer-valid")
+		assert.NotContains(t, res.out+res.err, secretBit)
+	})
+
+	t.Run("with JSON output a terminal still uses CHAINSTACK_API_KEY", func(t *testing.T) {
+		// stderr is JSON lines then, which a program may be reading: no prompt
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+		h.inTTY, h.errTTY, h.secret = true, true, storedKey
+
+		res := h.run("auth", "login", "-o", "json")
+
+		require.Equal(t, 0, res.code, res.err)
+		assert.NotContains(t, res.err, "Chainstack API key:")
+		assert.Equal(t, "file", decode(t, res.out)["key_source"])
+	})
+
+	t.Run("outside a terminal a rejected CHAINSTACK_API_KEY is named", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = revoked
+
+		res := h.run("auth", "login")
+
+		assert.Equal(t, 4, res.code)
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "the API key in CHAINSTACK_API_KEY was rejected, so it wasn't stored", errObj["message"])
+		assert.Contains(t, errObj["hint"], "unset it")
+		assert.NoFileExists(t, h.configPath())
+		assert.NotContains(t, res.err, "no-longer-valid")
+	})
+
+	t.Run("with no stored key, the hint doesn't point to one", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = revoked
+
+		res := h.run("auth", "status")
+
+		assert.Equal(t, 4, res.code)
+		hint, _ := errorOf(t, res.err)["hint"].(string)
+		assert.Equal(t, "CHAINSTACK_API_KEY was rejected. Unset it, remove it from your shell profile, "+
+			"then run `chainstack auth login`.", hint)
+	})
+
+	t.Run("with a different stored key, the hint points to it", func(t *testing.T) {
+		h := newHarness(t, api.URL)
+		require.Equal(t, 0, h.run("auth", "login", "--api-key", goodKey).code)
+		h.env["CHAINSTACK_API_KEY"] = revoked
+
+		res := h.run("auth", "status")
+
+		assert.Equal(t, 4, res.code)
+		assert.Contains(t, errorOf(t, res.err)["hint"], "unset it to use the stored one")
+	})
+}

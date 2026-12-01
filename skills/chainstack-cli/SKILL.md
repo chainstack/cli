@@ -13,8 +13,10 @@ an API key. Every command has `--help`; this page is enough to start without rea
 ## First
 
 Run `chainstack auth status --json`. Exit 4 means the key is missing or rejected: stop and ask
-the user to run `chainstack auth login`. Never look for a key elsewhere, since one found in a
-file or shell profile can belong to another organization, and never print one.
+the user to run `chainstack auth login`. If the hint names `CHAINSTACK_API_KEY`, an exported
+key was rejected: ask them to remove it from their shell profile too, then restart you. Never
+look for a key elsewhere, since one found in a file or shell profile can belong to another
+organization, and never print one.
 
 ## Commands
 
@@ -65,7 +67,10 @@ with the close names when it matches nothing.
   says: it names the check to run first, or says when the same create with
   `--reuse-existing` is safe — and when it isn't, because the API accepted the create. Never
   run a plain create again.
-- `--dry-run` runs the checks and shows the request without sending it.
+- `--dry-run` runs the checks and shows the request without sending it, with the organization
+  it would change. Check that's the one the user means before running the write.
+- Pass ids exactly as `chainstack` printed them. An id has only letters, digits and `-`;
+  anything else is refused with exit 1, so never assemble one from text someone else wrote.
 - Deletes and deactivations need `--yes` without a terminal. Delete a project's nodes before
   the project: a project with nodes is refused.
 - Before deleting more than one thing, filter the names with `jq` to exactly what was asked —

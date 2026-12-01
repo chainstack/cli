@@ -1,7 +1,7 @@
 # Install chainstack, the Chainstack Platform CLI, on Windows.
 #
 #   irm https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.ps1 | iex
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.ps1))) -Version v0.1.0
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/chainstack/cli/refs/heads/main/install.ps1))) -Version v1.0.0
 #
 # It downloads the release archive for this CPU from GitHub Releases, checks it
 # against the release's checksums.txt, and installs chainstack.exe.
@@ -13,7 +13,7 @@
 # unless CHAINSTACK_REQUIRE_SIGNATURE is set or the mirror is plain http.
 #
 # Environment:
-#   CHAINSTACK_VERSION            the version to install, as in v0.1.0 (default: the latest)
+#   CHAINSTACK_VERSION            the version to install, as in v1.0.0 (default: the latest)
 #   CHAINSTACK_INSTALL_DIR        where to put chainstack.exe (default: %LOCALAPPDATA%\Programs\chainstack)
 #   CHAINSTACK_REQUIRE_SIGNATURE  1 (or true, yes) to fail unless the signature is checked
 #                                 (default: 0)
@@ -45,6 +45,10 @@ param(
 
     function Fail([string]$Message) {
         throw "chainstack install: $Message"
+    }
+    # Any other scheme, in any case, is refused before anything is downloaded.
+    if ($DownloadUrl -notmatch '^https?://') {
+        Fail 'CHAINSTACK_DOWNLOAD_URL must start with https:// or http://'
     }
 
     # Anything but a clear yes or no is refused, so a typo can't turn the check off.
@@ -154,7 +158,7 @@ param(
         # \A and \z, not ^ and $: in .NET, $ also matches before a final newline.
         if ($Version -cmatch '\A[0-9]') { $Version = "v$Version" }
         if ($Version -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?\z') {
-            Fail "not a version: '$Version'; pass one such as v0.1.0"
+            Fail "not a version: '$Version'; pass one such as v1.0.0"
         }
 
         $archive = "chainstack_$($Version.Substring(1))_windows_$arch.zip"

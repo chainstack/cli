@@ -77,6 +77,9 @@ func (a *app) printList(raws []json.RawMessage, hasMore bool, columns []chainsta
 	if err != nil {
 		return err
 	}
+	for _, item := range items {
+		chainstack.WithoutPersonalData(item)
+	}
 	return a.printer().List(items, hasMore, columns, wide, noun)
 }
 
@@ -86,6 +89,7 @@ func (a *app) printResource(raw json.RawMessage, columns []chainstack.Column) er
 	if err != nil {
 		return err
 	}
+	chainstack.WithoutPersonalData(obj)
 	return a.printer().Resource(obj, chainstack.RowsFor(obj, columns))
 }
 

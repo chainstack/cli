@@ -256,7 +256,7 @@ func TestProjectsCreate_DryRunSendsNothing(t *testing.T) {
 
 	res := h.run("projects", "create", "--name", "staging", "--dry-run", "--fields", "id")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/projects/","body":{"name":"staging"}},
 		"checks":[{"name":"duplicate","result":"pass","detail":"no project is named \"staging\""}]}`, res.out)
 
@@ -411,7 +411,7 @@ func TestProjectsUpdate(t *testing.T) {
 
 	res = h.run("projects", "update", "PR-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/projects/PR-1/","body":{"name":"x"}},
 		"checks":[{"name":"project_exists","result":"pass","detail":"PR-1 is \"production\""},
 			{"name":"duplicate","result":"pass","detail":"no other project is named \"x\""}]}`, res.out)
@@ -646,7 +646,8 @@ func TestWrites_NamesAndHints(t *testing.T) {
 
 	api.set(func(api *projectsAPI) { api.failWrite = "" })
 	res = h.run("projects", "update", "PR/1", "--name", "x", "--dry-run")
-	assert.Contains(t, res.out, `"path":"/v2/projects/PR%2F1/"`, "the path the request would use")
+	assert.Equal(t, 1, res.code, "an id with / is refused, not escaped into the path")
+	assert.Empty(t, res.out)
 }
 
 func TestProjectsDelete_ThePromptIsTerminalSafe(t *testing.T) {
@@ -663,4 +664,58 @@ func TestProjectsDelete_ThePromptIsTerminalSafe(t *testing.T) {
 	assert.Equal(t, 1, res.code)
 	assert.Contains(t, res.err, "Delete project PR-1 (")
 	assert.False(t, strings.ContainsAny(res.err, "\x1b\x07\u202e"), "no raw control or bidi characters: %q", res.err)
+}
+
+func TestDryRun_NamesTheOrganization(t *testing.T) {
+	api := newProjectsAPI(t)
+
+	// The table says which organization the write would change, before the request
+	res := projectsHarness(t, api).run("projects", "create", "--name", "staging", "--dry-run", "-o", "table")
+	require.Equal(t, 0, res.code, res.err)
+	assert.Regexp(t, `^ORGANIZATION +Acme \(RG-123456\)\nREQUEST +POST /v2/projects/\n`, res.out)
+}
+
+func TestDryRun_WhenTheOrganizationCantBeRead(t *testing.T) {
+	// A fake API whose organization read fails, with one project named "taken"
+	api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == organizationPath {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{"count":1,"next":null,"results":[{"id":"PR-1","name":"taken"}]}`))
+	})
+	h := newHarness(t, api.URL)
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+
+	t.Run("every check passes: the plan shows no organization, and isn't a success", func(t *testing.T) {
+		res := h.run("projects", "create", "--name", "staging", "--dry-run")
+		assert.Equal(t, 2, res.code, res.err)
+		assert.Equal(t, map[string]any{"id": nil, "name": nil}, decode(t, res.out)["organization"])
+	})
+
+	t.Run("a check fails: its exit code, as the write would have had", func(t *testing.T) {
+		res := h.run("projects", "create", "--name", "taken", "--dry-run")
+		assert.Equal(t, 1, res.code, res.err)
+		assert.Equal(t, "duplicate", errorOf(t, res.err)["code"])
+	})
+}
+
+func TestDryRun_AnOrganizationWithoutAnIDIsNoTarget(t *testing.T) {
+	for _, body := range []string{`null`, `{}`, `{"name":"Acme"}`, `{"id":""}`, `[]`} {
+		api := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == organizationPath {
+				_, _ = w.Write([]byte(body))
+				return
+			}
+			_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+		})
+		h := newHarness(t, api.URL)
+		h.env["CHAINSTACK_API_KEY"] = goodKey
+
+		res := h.run("projects", "create", "--name", "staging", "--dry-run")
+
+		assert.Equal(t, 2, res.code, "%s: %s", body, res.err)
+		assert.Equal(t, "server_error", errorOf(t, res.err)["code"], body)
+		assert.Equal(t, map[string]any{"id": nil, "name": nil}, decode(t, res.out)["organization"], body)
+	}
 }

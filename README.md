@@ -27,7 +27,7 @@ The installers put `chainstack` in `~/.local/bin` (Windows:
 download's checksum. They also check its signature when [cosign](https://docs.sigstore.dev)
 is installed, or its build attestation when the [GitHub CLI](https://cli.github.com) is
 installed and logged in. Set `CHAINSTACK_REQUIRE_SIGNATURE=1` to fail unless the signature
-is checked. Pass a version to install that one: `sh -s -- v0.1.0`.
+is checked. Pass a version to install that one: `sh -s -- v1.0.0`.
 
 Or download from [Releases](https://github.com/chainstack/cli/releases), and
 [verify it](#verify-a-release):
@@ -64,15 +64,20 @@ Every command has `--help`, with its fields, flags and examples.
   `-o json|yaml|table|markdown` picks one; `--json` is short for `-o json`, and gets JSON
   even in a terminal; `--fields id,name` keeps only those fields.
 - **Errors:** with JSON or YAML output, stderr is JSON lines: `{"warning"}`, `{"error"}`
-  and, with `--verbose`, `{"request"}` objects.
+  and, with `--verbose`, `{"request"}` objects. An error never repeats what was typed, in
+  case it's an API key in the wrong place: it names the flag, never its value.
+- **Ids:** pass them as chainstack prints them. An id has only letters, digits and `-`;
+  anything else is refused with exit 1 before any request.
 - **Exit codes:** 0 success; 1 fix the command or its input; 2 a transient or server
   error, safe to retry for reads; 4 a missing or rejected API key; 130 interrupted by
   Ctrl-C (a shell shows 143 after a SIGTERM). After 2 or 130, a write's error says
   whether it may have been made.
 - **The key:** set `CHAINSTACK_API_KEY`, or pipe it in once with
   `chainstack auth login --api-key-stdin`. Never pass it as an argument.
-- **Writes:** `--dry-run` runs the checks and prints the request; deletes ask for
-  confirmation in a terminal and need `--yes` elsewhere.
+  `CHAINSTACK_API_KEY` wins over a stored key; if it's rejected, unset it and remove it
+  from your shell profile.
+- **Writes:** `--dry-run` runs the checks and prints the request and the organization it
+  would change; deletes ask for confirmation in a terminal and need `--yes` elsewhere.
 - **Retries:** a create refuses a name already in use — a node's in its project, a
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same
@@ -90,11 +95,12 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive and package has a GitHub build attestation. Download the files into one
-folder and run, in it:
+and each archive and package has a GitHub build attestation. The 1.0.0 release candidates,
+built while the repository was private, have the signature but no build attestation.
+Download the files into one folder and run, in it:
 
 ```sh
-VERSION=v0.1.0
+VERSION=v1.0.0
 cosign verify-blob checksums.txt \
   --bundle checksums.txt.sigstore.json \
   --certificate-identity "https://github.com/chainstack/cli/.github/workflows/release.yml@refs/tags/$VERSION" \

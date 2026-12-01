@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -45,6 +44,9 @@ grpc_endpoint, grpc_x_token and api_namespaces — then auth_username,
 auth_password and auth_key. Some come from the API's v1 node endpoints, which
 can be missing a node for a while; until then those fields are null, with a
 warning.
+
+creator says who made it: its id, its kind (api_key, console or unknown) and,
+for an API key, the key's name. A person's email and name are never shown.
 
 Credentials are masked as ****: auth_password, auth_key, grpc_x_token, and the
 token in every endpoint URL. --show-credentials shows them in full.`
@@ -374,6 +376,9 @@ func (a *app) warnV1Missing(missing, total int) {
 }
 
 func (a *app) runNodesGet(cmd *cobra.Command, id string, opts *nodesGetOptions) error {
+	if err := cleanID("node", "chainstack nodes list", &id); err != nil {
+		return err
+	}
 	current, err := a.apiContext()
 	if err != nil {
 		return err
@@ -440,7 +445,7 @@ func checkNodeKind(kind string) error {
 	case "", "global", "dedicated":
 		return nil
 	}
-	return chainstack.Invalid(fmt.Sprintf("--type must be global or dedicated, not %q", kind),
+	return chainstack.Invalid("--type must be global or dedicated",
 		"Pass --type global for Global Nodes, --type dedicated for Dedicated Nodes, or leave it out.")
 }
 
@@ -452,7 +457,7 @@ func archiveFilter(value string) (string, error) {
 	case "true", "false":
 		return v, nil
 	}
-	return "", chainstack.Invalid(fmt.Sprintf("--archive must be true or false, not %q", value),
+	return "", chainstack.Invalid("--archive must be true or false",
 		"Pass --archive true for archive nodes, --archive false for full nodes, or leave it out.")
 }
 
@@ -461,7 +466,7 @@ func checkNodeOrder(orderBy string) error {
 	case "", "name", "created_at":
 		return nil
 	}
-	return chainstack.Invalid(fmt.Sprintf("--order-by must be name or created_at, not %q", orderBy),
+	return chainstack.Invalid("--order-by must be name or created_at",
 		"Pass name or created_at, with a leading - to reverse, as in -created_at.")
 }
 

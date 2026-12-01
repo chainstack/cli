@@ -143,24 +143,6 @@ func FieldOf(key string) func(any) string {
 // platform makes one per key, named after the key.
 const APIUserDomain = "@api-user.chainstack.com"
 
-// CreatorText shows who created a resource, from its creator object: an API
-// key's user as the key's name, as the console lists it, and a person as
-// their email.
-func CreatorText(v any) string {
-	var c struct {
-		Email     string `json:"email"`
-		FirstName string `json:"first_name"`
-	}
-	raw, ok := v.(json.RawMessage)
-	if !ok || json.Unmarshal(raw, &c) != nil || c.Email == "" {
-		return Display(v)
-	}
-	if name := strings.TrimSpace(c.FirstName); name != "" && strings.HasSuffix(strings.ToLower(c.Email), APIUserDomain) {
-		return fmt.Sprintf("API key %q", name)
-	}
-	return c.Email
-}
-
 // RowsFor shows every field of one resource, in its order, as table rows:
 // with the column's label and format when the resource has a column for it.
 func RowsFor(obj *Object, columns []Column) []Row {
@@ -240,10 +222,9 @@ func selectItemFields(items []*Object, fields []string) ([]*Object, error) {
 		}
 	}
 	if len(items) > 0 {
-		for _, field := range fields {
+		for i, field := range fields {
 			if !seen[field] {
-				return nil, Invalid(fmt.Sprintf("unknown field %q in --fields", field),
-					"Available fields: "+strings.Join(available, ", ")+".")
+				return nil, UnknownField(i, available)
 			}
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -88,7 +89,7 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	doc, err := parseConfig(data)
 	if err != nil {
-		return nil, Invalid(fmt.Sprintf("can't parse %s: %v", path, err),
+		return nil, Invalid(fmt.Sprintf("can't parse %s%s", path, yamlLine(err)),
 			"Fix the file, or delete it and run `chainstack auth login`.")
 	}
 	return &Config{doc: doc, path: path}, nil
@@ -124,7 +125,7 @@ func (c *Config) Context(flag string, getenv func(string) string) (Context, erro
 	name := firstNonEmpty(flag, getenv(EnvContext), stringField(c.doc, keyCurrentContext), DefaultContext)
 	entry, found := c.contexts()[name]
 	if !found && name != DefaultContext {
-		return Context{}, Invalid(fmt.Sprintf("unknown context %q", name),
+		return Context{}, Invalid("unknown context, from --context, CHAINSTACK_CONTEXT or the config file's current-context",
 			"Valid contexts: "+strings.Join(c.contextNames(), ", ")+".")
 	}
 	fields := asFields(entry)
@@ -135,10 +136,10 @@ func (c *Config) Context(flag string, getenv func(string) string) (Context, erro
 	switch contextType {
 	case ContextTypeCloud:
 	case "":
-		return Context{}, Invalid(fmt.Sprintf("context %q in %s has no type", name, c.path),
+		return Context{}, Invalid(fmt.Sprintf("the context in use has no type in %s", c.path),
 			"Fix the file, or delete it and run `chainstack auth login`.")
 	default:
-		return Context{}, Invalid(fmt.Sprintf("context %q has type %q, which this version of chainstack doesn't support", name, contextType),
+		return Context{}, Invalid("the context in use has a type this version of chainstack doesn't support",
 			"Upgrade chainstack by re-running its installer.")
 	}
 
@@ -282,6 +283,18 @@ func firstNonEmpty(values ...string) string {
 		if v = strings.TrimSpace(v); v != "" {
 			return v
 		}
+	}
+	return ""
+}
+
+var yamlLinePattern = regexp.MustCompile(`yaml: (line \d+)`)
+
+// yamlLine is where a config parse error is, as " (line 3)", or nothing. The
+// decoder's own message isn't shown: it can quote the file's values, and the
+// file holds the API key.
+func yamlLine(err error) string {
+	if m := yamlLinePattern.FindStringSubmatch(err.Error()); m != nil {
+		return " (" + m[1] + ")"
 	}
 	return ""
 }

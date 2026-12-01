@@ -212,7 +212,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 	}
 	body := cloudapi.NodeCreate{Name: opts.name, Project: opts.project, Blockchain: opts.blockchain, Cloud: opts.cloud}
 	if opts.dryRun {
-		return a.printDryRun(http.MethodPost, "/v2/nodes/", body, checks)
+		return a.printDryRun(cmd, current, http.MethodPost, "/v2/nodes/", body, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -648,7 +648,7 @@ func (a *app) runNodesUpdate(cmd *cobra.Command, id string, opts *nodesUpdateOpt
 		return err
 	}
 	if opts.dryRun {
-		return a.printDryRun(http.MethodPatch, path, map[string]string{"name": opts.name}, checks)
+		return a.printDryRun(cmd, current, http.MethodPatch, path, map[string]string{"name": opts.name}, checks)
 	}
 	if failure := firstFailure(checks); failure != nil {
 		return failure
@@ -696,7 +696,7 @@ func (a *app) runNodesDelete(cmd *cobra.Command, id string, opts *nodesDeleteOpt
 			}
 			checks = append(checks, a.creatorCheck(id, creator, opts))
 		}
-		return a.printDryRun(http.MethodDelete, "/v2/nodes/"+url.PathEscape(id)+"/", nil, checks)
+		return a.printDryRun(cmd, current, http.MethodDelete, "/v2/nodes/"+url.PathEscape(id)+"/", nil, checks)
 	}
 	node, err := client.GetNodeRaw(cmd.Context(), id)
 	if err != nil {

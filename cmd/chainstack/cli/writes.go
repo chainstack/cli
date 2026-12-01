@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -25,7 +26,7 @@ type writeOptions struct {
 
 func addDryRunFlag(cmd *cobra.Command, opts *writeOptions) {
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false,
-		"run the read-only checks and print the request, sending nothing (default: off)")
+		"run the read-only checks and print the request and the organization it would change, sending nothing (default: off)")
 }
 
 // addYesFlag is for the writes that ask before they run: deletes, and
@@ -62,14 +63,39 @@ func firstFailure(checks []check) error {
 
 // printDryRun prints what a write would send and its checks, then returns
 // the first failing check's error, so the exit code is the one the write
-// would have had. --fields doesn't apply: a dry run has its own shape.
-func (a *app) printDryRun(method, path string, body any, checks []check) error {
+// would have had. It names the organization the write would change, read as
+// auth status reads it with the key the checks used: a key from
+// CHAINSTACK_API_KEY can belong to another one than the stored key. If that
+// read fails, the plan shows the organization as null, and when every check
+// passed the read's error stands, so a plan without a target is never a
+// success. --fields doesn't apply: a dry run has its own shape.
+func (a *app) printDryRun(cmd *cobra.Command, current chainstack.Context, method, path string, body any, checks []check) error {
+	var orgErr error
+	organization := chainstack.NewObject().Set("id", nil).Set("name", nil)
+	orgLabel := "unknown: it couldn't be read"
+	org, err := a.client(current.APIURL, current.APIKey).GetOrganizationV2(cmd.Context())
+	var o cloudapi.Organization
+	switch {
+	case err != nil:
+		orgErr = apiError(err, current)
+	case json.Unmarshal(org, &o) == nil && o.ID != "": // null and {} decode without an error
+		organization.Set("id", o.ID).Set("name", nonEmpty(o.Name))
+		orgLabel = organizationLabel(org)
+	default:
+		orgErr = &chainstack.Error{
+			Code: chainstack.CodeServerError, Message: "the Chainstack API sent an organization the CLI can't read",
+			Hint: "Run the command again shortly.", Exit: chainstack.ExitTransient,
+		}
+	}
 	request := chainstack.NewObject().Set("method", method).Set("path", path)
 	if body != nil {
 		request.Set("body", body)
 	}
 	results := make([]*chainstack.Object, 0, len(checks))
-	rows := []chainstack.Row{{Field: "request", Label: "REQUEST", Value: method + " " + path}}
+	rows := []chainstack.Row{
+		{Field: "organization", Label: "ORGANIZATION", Value: orgLabel},
+		{Field: "request", Label: "REQUEST", Value: method + " " + path},
+	}
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
@@ -81,13 +107,17 @@ func (a *app) printDryRun(method, path string, body any, checks []check) error {
 		results = append(results, chainstack.NewObject().Set("name", c.name).Set("result", c.result).Set("detail", c.detail))
 		rows = append(rows, chainstack.Row{Field: "checks", Label: "CHECK " + c.name, Value: c.result + ": " + c.detail})
 	}
-	plan := chainstack.NewObject().Set("dry_run", true).Set("request", request).Set("checks", results)
+	plan := chainstack.NewObject().Set("dry_run", true).Set("organization", organization).
+		Set("request", request).Set("checks", results)
 	printer := *a.printer()
 	printer.Fields = nil
 	if err := printer.Resource(plan, rows); err != nil {
 		return err
 	}
-	return firstFailure(checks)
+	if failure := firstFailure(checks); failure != nil {
+		return failure
+	}
+	return orgErr
 }
 
 // confirm asks before a destructive write. In a terminal it prompts, and any
@@ -141,10 +171,9 @@ func readAnswer(ctx context.Context, read func() (string, error)) (string, error
 // checkWriteFields fails, before anything is sent, when --fields names a field
 // the write's result won't have.
 func (a *app) checkWriteFields(fields ...string) error {
-	for _, field := range a.printer().Fields {
+	for i, field := range a.printer().Fields {
 		if !slices.Contains(fields, field) {
-			return chainstack.Invalid(fmt.Sprintf("unknown field %q in --fields", field),
-				"Available fields: "+strings.Join(fields, ", ")+".")
+			return chainstack.UnknownField(i, fields)
 		}
 	}
 	return nil
@@ -157,6 +186,7 @@ func (a *app) printWritten(raw json.RawMessage, columns []chainstack.Column) err
 	if err != nil {
 		return err
 	}
+	chainstack.WithoutPersonalData(obj)
 	for _, field := range a.printer().Fields {
 		if _, ok := obj.Get(field); !ok {
 			obj.Set(field, nil)
@@ -245,15 +275,24 @@ func sentOrUnreadable(raw json.RawMessage, err error) error {
 	return nil
 }
 
-// cleanID trims an id, as it's used from then on, and refuses one that would
-// change the request's path rather than name a resource in it. list is the
-// command that lists the ids, for the hint.
+// idPattern is what every Platform id is made of: letters, digits and -, as
+// in ND-123-456-789, PR-123-456 or CC-0016.
+var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
+// cleanID trims an id, as it's used from then on, and refuses anything but
+// letters, digits and -, before any request: a / or .. in an id would change
+// the request's path, and the API resolves an escaped one, so it would reach
+// another resource. The message doesn't repeat the id: what was typed there
+// may be an API key. list is the command that lists the ids, for the hint.
 func cleanID(kind, list string, id *string) error {
 	*id = strings.TrimSpace(*id)
-	switch *id {
-	case "", ".", "..":
-		return chainstack.Invalid(fmt.Sprintf("%q isn't a %s id", *id, kind),
-			fmt.Sprintf("Pass a %s id, as listed by `%s`.", kind, list))
+	hint := fmt.Sprintf("Pass a %s id, as listed by `%s`.", kind, list)
+	switch {
+	case *id == "":
+		return chainstack.Invalid(fmt.Sprintf("the %s id is empty", kind), hint)
+	case !idPattern.MatchString(*id):
+		return chainstack.Invalid(fmt.Sprintf(
+			"the %s id has characters an id doesn't have, so nothing was sent: an id has only letters, digits and -", kind), hint)
 	}
 	return nil
 }
@@ -278,4 +317,12 @@ func shellQuote(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// nonEmpty is s, or nil for an empty string, so JSON shows null.
+func nonEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }

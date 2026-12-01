@@ -323,7 +323,7 @@ func TestNodesCreate_DryRun(t *testing.T) {
 
 	res := h.run(create("--dry-run")...)
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/","body":{"name":"eth-ci","project":"PR-1","blockchain":"BC-1","cloud":"CC-0016"}},
 		"checks":[
 			{"name":"project_exists","result":"pass","detail":"PR-1 is \"ci\""},
@@ -432,7 +432,7 @@ func TestNodesUpdate(t *testing.T) {
 
 	res = h.run("nodes", "update", "ND-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,
+	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/","body":{"name":"x"}},
 		"checks":[{"name":"node_exists","result":"pass","detail":"ND-1 is \"eth-prod\""},
 			{"name":"duplicate","result":"pass","detail":"no other node in PR-1 is named \"x\""}]}`, res.out)
@@ -508,7 +508,7 @@ func TestNodeWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 
 	res := h.run(create("--fields", "id,bogus")...)
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], `unknown field "bogus"`)
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown field in --fields (entry 2)")
 	assert.Empty(t, api.writes())
 
 	res = h.run(create("--fields", "id,wss_endpoint")...)
@@ -611,7 +611,7 @@ func TestNodeWrites_IDsNamesAndCase(t *testing.T) {
 	} {
 		res = h.run(args...)
 		assert.Equal(t, 1, res.code, args)
-		assert.Contains(t, errorOf(t, res.err)["message"], "isn't a", args)
+		assert.Contains(t, errorOf(t, res.err)["message"], "has characters an id doesn't have", args)
 	}
 
 	token := strings.Repeat("t9", 16)
@@ -659,7 +659,7 @@ func TestNodesCreate_Network(t *testing.T) {
 
 	res = h.run("nodes", "create", "--name", "x", "--project", "PR-1", "--network", "ethereum-mainnet", "--blockchain", "BC-3", "--cloud", "CC-0025")
 	assert.Equal(t, 1, res.code)
-	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag: --blockchain", "no way to name another kind of node's option")
+	assert.Contains(t, errorOf(t, res.err)["message"], "unknown flag", "no way to name another kind of node's option")
 
 	res = h.run(net("nope")...)
 	assert.Equal(t, 1, res.code)

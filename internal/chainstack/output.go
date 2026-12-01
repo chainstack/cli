@@ -58,7 +58,7 @@ func ResolveFormat(flag, env string, stdoutTTY bool) (Format, error) {
 					hint = fmt.Sprintf("Pass -o %s, without the dashes.", bare)
 				}
 			}
-			return fallback, Invalid(fmt.Sprintf("unknown output format %q in %s", src.value, src.name), hint)
+			return fallback, Invalid("unknown output format in "+src.name, hint)
 		}
 		return Format(value), nil
 	}
@@ -123,11 +123,10 @@ func (o *Object) MarshalJSON() ([]byte, error) {
 // Object doesn't have is an error that lists the ones it does.
 func (o *Object) selectFields(fields []string) (*Object, error) {
 	selected := NewObject()
-	for _, field := range fields {
+	for i, field := range fields {
 		value, ok := o.values[field]
 		if !ok {
-			return nil, Invalid(fmt.Sprintf("unknown field %q in --fields", field),
-				"Available fields: "+strings.Join(o.keys, ", ")+".")
+			return nil, UnknownField(i, o.keys)
 		}
 		selected.Set(field, value)
 	}
