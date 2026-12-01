@@ -132,7 +132,8 @@ func TestNodesCreate_AnUnconfirmedCreateIsLookedFor(t *testing.T) {
 		assert.Equal(t, "unknown", errObj["outcome"])
 		assert.Contains(t, errObj["message"], "looking for the node failed too, so whether it was made isn't known")
 		assert.NotContains(t, errObj["message"], "probably wasn't made")
-		assert.Contains(t, errObj["hint"], "to check before running create again")
+		assert.Contains(t, errObj["hint"], "Wait a few minutes, then run `chainstack nodes list --project PR-1 --name eth-ci`",
+			"nothing is known, so check later, not now")
 	})
 
 	t.Run("no node appears: it probably wasn't made", func(t *testing.T) {

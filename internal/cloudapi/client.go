@@ -41,9 +41,9 @@ type Client struct {
 // tests shorten it.
 var requestTimeout = 30 * time.Second
 
-// createTimeout bounds a node create. The API can hold a create while the
-// organization's other creates finish, and a create given up on too early
-// leaves its outcome unknown.
+// createTimeout bounds a node or project create. The API can hold a create
+// while the organization's other creates finish, and a create given up on too
+// early leaves its outcome unknown.
 var createTimeout = 2 * time.Minute
 
 // readRetry is the one retry a GET gets on 429; see WithReadRetry.

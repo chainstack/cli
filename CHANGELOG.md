@@ -22,6 +22,11 @@ The first release of chainstack, the command-line interface for the Chainstack P
   the same create again safe. Deleting a node created in the console, rather than with an
   API key, needs `--allow-console-created` outside a terminal.
 - `projects list`, `get`, `create`, `update` and `delete`.
+- A node or project create the API didn't confirm — no answer within 2 minutes, a dropped
+  connection, a server error — is looked for, for up to 2 more minutes, before the CLI says
+  what to do. It says the create probably wasn't made only when the search ran its course
+  and its last look worked; a search that Ctrl-C ended, or whose last look failed, says
+  that's unknown and to check again in a few minutes.
 - `creator` on nodes and projects says who made one: its id, its kind (`api_key`,
   `console` or `unknown`) and, for an API key, the key's name. The API also sends the
   person's email and name; the CLI never shows them, so output pasted into a chat or kept
@@ -43,7 +48,8 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed
-  gives its line, never its content.
+  gives its line, never its content. A mistyped command name is still shown: it can't be an
+  API key, which always has a `.`.
 - Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
   are. An id with `/`, `..` or anything else that could change the request's path is
   refused with exit 1, and the error doesn't repeat it.

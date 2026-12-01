@@ -66,7 +66,8 @@ with the close names when it matches nothing.
 - A create whose error has `"outcome": "unknown"` may have happened. Do what its `hint`
   says: it names the check to run first, or says when the same create with
   `--reuse-existing` is safe — and when it isn't, because the API accepted the create. Never
-  run a plain create again.
+  run a plain create again. When the hint says to wait, wait before checking: the API can
+  take minutes to finish a create, and a list read at once can miss it.
 - `--dry-run` runs the checks and shows the request without sending it, with the organization
   it would change. Check that's the one the user means before running the write.
 - Pass ids exactly as `chainstack` printed them. An id has only letters, digits and `-`;

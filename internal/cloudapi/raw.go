@@ -66,7 +66,7 @@ type ProjectChanges struct {
 // CreateProjectRaw creates a project on v2 and returns it.
 func (c *Client) CreateProjectRaw(ctx context.Context, body ProjectChanges) (json.RawMessage, error) {
 	var raw json.RawMessage
-	err := c.sendInto(ctx, http.MethodPost, c.resourceURL("v2", "/projects/", nil), body, &raw)
+	err := c.send(ctx, http.MethodPost, c.resourceURL("v2", "/projects/", nil), body, &raw, true, createTimeout)
 	return raw, err
 }
 

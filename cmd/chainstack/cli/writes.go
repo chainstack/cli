@@ -254,6 +254,15 @@ func writeError(err error, current chainstack.Context, resourceID, check string)
 	return e
 }
 
+// waitThenCheck is the hint for a create whose outcome isn't known and that
+// nothing found yet: check later, not now. The API can take minutes to finish
+// a create, so a list read at once can miss one that is still coming, and a
+// create run again on that would make a second.
+func waitThenCheck(check string) string {
+	return "Wait a few minutes, then run `" + check + "` to see whether it was made, before running this " +
+		"again: the API can take minutes to finish a create."
+}
+
 // accepted reports whether a write failed only in its answer: a 2xx arrived,
 // so the API made the change, but the answer couldn't be read.
 func accepted(err error) bool {

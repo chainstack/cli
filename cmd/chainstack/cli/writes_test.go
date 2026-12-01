@@ -11,9 +11,12 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/chainstack/cli/cmd/chainstack/cli"
 )
 
 const (
@@ -41,6 +44,7 @@ type projectsAPI struct {
 
 func newProjectsAPI(t *testing.T) *projectsAPI {
 	t.Helper()
+	t.Cleanup(cli.SetCreateSettle(50*time.Millisecond, 5*time.Millisecond))
 	api := &projectsAPI{nextID: 1}
 	var srv *fakeAPI
 	srv = newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
@@ -300,8 +304,8 @@ func TestProjectsCreate_AnUnconfirmedCreate(t *testing.T) {
 		assert.Equal(t, 2, res.code)
 		assert.Empty(t, res.out)
 		lines := strings.Split(strings.TrimSpace(res.err), "\n")
-		require.Len(t, lines, 2, "the name-in-use warning, then the error")
-		errObj := errorOf(t, lines[1])
+		require.Len(t, lines, 3, "the name-in-use warning, the search's, then the error")
+		errObj := errorOf(t, lines[2])
 		assert.Equal(t, "unknown", errObj["outcome"])
 		assert.Equal(t, "PR-1", errObj["resource_id"], "the new project, not the one there before")
 		assert.Equal(t, `the request was sent, but its answer didn't arrive; the change may or may not have been made; `+
@@ -330,7 +334,10 @@ func TestProjectsCreate_AnUnconfirmedCreate(t *testing.T) {
 		errObj := errorOf(t, res.err)
 		assert.Equal(t, "unknown", errObj["outcome"])
 		assert.Equal(t, "network_error", errObj["code"])
-		assert.Contains(t, errObj["hint"], "chainstack projects list --name staging")
+		assert.Contains(t, errObj["message"], `no project named "staging" appeared within 50ms, so it probably wasn't made`,
+			"it looked for the project, as nodes create does")
+		assert.Equal(t, "Run the same create with --reuse-existing to try again safely: it returns the project if it appears after all.",
+			errObj["hint"])
 	})
 	t.Run("a gateway error after sending: outcome unknown", func(t *testing.T) {
 		api := newProjectsAPI(t)
@@ -610,8 +617,9 @@ func TestWrites_A303MayComeAfterTheChange(t *testing.T) {
 	errObj := errorOf(t, res.err)
 	assert.Equal(t, "unknown", errObj["outcome"])
 	assert.Equal(t, "the API answered HTTP 303, a redirect, which chainstack doesn't follow for a change; "+
-		"it usually comes after the change is made; the change may or may not have been made", errObj["message"])
-	assert.Contains(t, errObj["hint"], "chainstack projects list --name staging")
+		"it usually comes after the change is made; the change may or may not have been made; "+
+		`no project named "staging" appeared within 50ms, so it probably wasn't made`, errObj["message"])
+	assert.Contains(t, errObj["hint"], "--reuse-existing")
 }
 
 func TestWrites_StdoutFailingAfterTheWrite(t *testing.T) {
@@ -640,7 +648,7 @@ func TestWrites_NamesAndHints(t *testing.T) {
 	assert.Contains(t, res.err, `PR-1 is already named \"staging\"`, "so the name in use is found")
 
 	api.set(func(api *projectsAPI) { api.failWrite = failDrop })
-	res = h.run("projects", "create", "--name", "a$(touch x)'b")
+	res = h.run("projects", "create", "--name", "a$(touch x)'b", "--allow-duplicate") // its hint names the list
 	assert.Contains(t, errorOf(t, res.err)["hint"], `chainstack projects list --name 'a$(touch x)'\''b'`,
 		"a hint someone pastes into a shell keeps the name as text")
 

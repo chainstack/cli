@@ -10,8 +10,8 @@ func SetNodeWaitInterval(d time.Duration) func() {
 	return func() { nodeWaitInterval = old }
 }
 
-// SetCreateSettle shortens how long and how often nodes create looks for its
-// node after an unconfirmed create, for tests, and returns a func that puts
+// SetCreateSettle shortens how long and how often nodes create and projects
+// create look for what an unconfirmed create made, for tests, and returns a func that puts
 // them back.
 func SetCreateSettle(timeout, interval time.Duration) func() {
 	oldTimeout, oldInterval := createSettleTimeout, createSettleInterval

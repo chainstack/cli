@@ -1,0 +1,188 @@
+package cli_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/chainstack/cli/cmd/chainstack/cli"
+)
+
+// searchAPI is a fake API for one create whose answer is lost: the create is
+// answered 500 and isn't listed yet. After it, each list answers from looks,
+// in turn: "empty", "made" (the create has committed) or "503". onLook runs
+// after each list after the create.
+type searchAPI struct {
+	mu     sync.Mutex
+	posted int
+	looks  []string
+	looked int
+	onLook func(n int)
+}
+
+func (s *searchAPI) look(w http.ResponseWriter, made []any) bool {
+	if s.posted == 0 {
+		return false
+	}
+	state := s.looks[min(s.looked, len(s.looks)-1)]
+	s.looked++
+	if s.onLook != nil {
+		defer s.onLook(s.looked)
+	}
+	switch state {
+	case "503":
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":{"code":"server_error","message":"Service unavailable."}}`))
+	case "made":
+		b, _ := json.Marshal(map[string]any{"count": len(made), "next": nil, "results": made})
+		_, _ = w.Write(b)
+	default:
+		_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+	}
+	return true
+}
+
+func newSearchAPI(t *testing.T, s *searchAPI) *fakeAPI {
+	t.Helper()
+	return newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		switch {
+		case r.URL.Path == "/v2/projects/PR-1/":
+			_, _ = w.Write([]byte(`{"id":"PR-1","name":"ci"}`))
+		case r.URL.Path == "/v2/projects/PR-7/": // the project a held create made
+			_, _ = w.Write([]byte(`{"id":"PR-7","name":"staging"}`))
+		case r.URL.Path == searchOptionsPath:
+			_, _ = w.Write([]byte(`{"options":[{"blockchain":"BC-1","cloud":"CC-0016","region":"global1","provider":"chainstack_global","protocol":"ethereum","network":"ethereum-sepolia-testnet","features":[]}]}`))
+		case r.Method == http.MethodPost:
+			s.posted++
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":{"code":"server_error","message":"Internal server error."}}`))
+		case r.Method == http.MethodGet && r.URL.Path == nodesPath:
+			if !s.look(w, []any{map[string]any{"id": "ND-1", "name": "eth-ci", "project": "PR-1"}}) {
+				_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+			}
+		case r.Method == http.MethodGet && r.URL.Path == "/v2/projects/":
+			if !s.look(w, []any{map[string]any{"id": "PR-7", "name": "staging"}}) {
+				_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+}
+
+const searchOptionsPath = "/v2/deployment-options/"
+
+var searchNodeCreate = []string{"nodes", "create", "--name", "eth-ci", "--project", "PR-1", "--network", "ethereum-sepolia-testnet"}
+
+func searchHarness(t *testing.T, s *searchAPI) *harness {
+	t.Helper()
+	h := newHarness(t, newSearchAPI(t, s).URL)
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+	return h
+}
+
+// ctrlCDuringTheSearch cancels the run's context shortly after its first look,
+// while the search sleeps before the next.
+func ctrlCDuringTheSearch(t *testing.T, s *searchAPI, h *harness) {
+	t.Helper()
+	t.Cleanup(cli.SetCreateSettle(2*time.Minute, 10*time.Second))
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	s.onLook = func(n int) {
+		if n == 1 {
+			go func() { time.Sleep(30 * time.Millisecond); cancel() }()
+		}
+	}
+	h.ctx = ctx
+}
+
+// A search Ctrl-C cut short says nothing about whether the create was made: it
+// is reported as interrupted, never as "probably wasn't made", which would
+// invite a second create while the first may still commit.
+func TestCreateSearch_CtrlCDuringTheSearchIsNotANoAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		check string
+	}{
+		{"nodes", searchNodeCreate, "chainstack nodes list --project PR-1 --name eth-ci"},
+		{"projects", []string{"projects", "create", "--name", "staging"}, "chainstack projects list --name staging"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &searchAPI{looks: []string{"empty"}}
+			h := searchHarness(t, s)
+			ctrlCDuringTheSearch(t, s, h)
+
+			start := time.Now()
+			res := h.run(tc.args...)
+
+			assert.Less(t, time.Since(start), 5*time.Second, "Ctrl-C ended the search")
+			assert.Equal(t, 130, res.code, res.err)
+			errObj := errorOf(t, res.err)
+			assert.Equal(t, "interrupted", errObj["code"])
+			assert.Equal(t, "unknown", errObj["outcome"])
+			assert.Contains(t, errObj["message"], "interrupted while looking for the")
+			assert.NotContains(t, errObj["message"], "probably wasn't made")
+			assert.Contains(t, errObj["hint"], "Wait a few minutes, then run `"+tc.check+"`")
+		})
+	}
+}
+
+// "Probably wasn't made" rests on the last look: an empty look followed by
+// failed ones says nothing about a create that committed in between.
+func TestCreateSearch_ALastLookThatFailedIsNotANoAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"nodes", searchNodeCreate},
+		{"projects", []string{"projects", "create", "--name", "staging"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(cli.SetCreateSettle(60*time.Millisecond, 5*time.Millisecond))
+			s := &searchAPI{looks: []string{"empty", "503"}}
+
+			res := searchHarness(t, s).run(tc.args...)
+
+			assert.Equal(t, 2, res.code, res.err)
+			errObj := errorOf(t, res.err)
+			assert.Contains(t, errObj["message"], "failed too, so whether it was made isn't known")
+			assert.NotContains(t, errObj["message"], "probably wasn't made")
+			assert.Contains(t, errObj["hint"], "Wait a few minutes, then run")
+			require.GreaterOrEqual(t, s.looked, 2, "it looked again after the empty look")
+		})
+	}
+}
+
+// projects create looks for its project the way nodes create looks for its
+// node: a create the API held, that commits during the search, is found.
+func TestCreateSearch_AProjectThatCommitsDuringTheSearchIsFound(t *testing.T) {
+	t.Cleanup(cli.SetCreateSettle(time.Second, 5*time.Millisecond))
+	s := &searchAPI{looks: []string{"empty", "empty", "made"}}
+
+	res := searchHarness(t, s).run("projects", "create", "--name", "staging", "--reuse-existing")
+
+	require.Equal(t, 0, res.code, res.err)
+	assert.Equal(t, "PR-7", decode(t, res.out)["id"])
+	assert.Contains(t, res.err, "Looking for a project named")
+	assert.Equal(t, 1, s.posted, "one create, never sent again")
+}
+
+// A create the CLI couldn't look for — --allow-duplicate on a node — gets the
+// hint to check later, not at once.
+func TestCreateSearch_NoSearchMeansCheckLater(t *testing.T) {
+	s := &searchAPI{looks: []string{"empty"}}
+
+	res := searchHarness(t, s).run(append(searchNodeCreate, "--allow-duplicate")...)
+
+	assert.Equal(t, 2, res.code, res.err)
+	assert.Contains(t, errorOf(t, res.err)["hint"], "Wait a few minutes, then run `chainstack nodes list --project PR-1 --name eth-ci`")
+}

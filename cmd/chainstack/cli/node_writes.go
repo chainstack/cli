@@ -225,11 +225,17 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 
 	created, err := client.CreateNodeRaw(cmd.Context(), body)
 	if err = sentOrUnreadable(created, err); err != nil {
-		e := writeError(err, current, "", fmt.Sprintf("chainstack nodes list --project %s --name %s",
-			shellQuote(opts.project), shellQuote(opts.name)))
-		if e.Outcome != chainstack.OutcomeUnknown || opts.allowDuplicate || cmd.Context().Err() != nil {
+		check := fmt.Sprintf("chainstack nodes list --project %s --name %s", shellQuote(opts.project), shellQuote(opts.name))
+		e := writeError(err, current, "", check)
+		if e.Outcome != chainstack.OutcomeUnknown {
+			return e
+		}
+		if opts.allowDuplicate || cmd.Context().Err() != nil {
 			// With --allow-duplicate there's no list of the nodes there before to
 			// tell them apart; after Ctrl-C, no time to look.
+			if !accepted(err) {
+				e.Hint = waitThenCheck(check)
+			}
 			return e
 		}
 		a.printer().Warning("The API didn't confirm the create. Looking for a node named %q in %s for up to %s.",
@@ -240,6 +246,16 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 			found = ids[0]
 		}
 		switch {
+		case cmd.Context().Err() != nil:
+			// Ctrl-C ended the search early, so it says nothing about the node.
+			e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
+			e.Message += "; interrupted while looking for the node, so whether it was made isn't known"
+			e.Hint = waitThenCheck(check)
+			if found != "" {
+				e.ResourceID = found
+				e.Message += fmt.Sprintf("; a node named %q had appeared: %s, probably this one", opts.name, found)
+				e.Hint = "Run `chainstack nodes get " + shellQuote(found) + "` to check it before running create again."
+			}
 		case found != "" && opts.reuseExisting:
 			// The caller made the name the node's identity, so the node with
 			// that name is the one asked for, whoever's create made it.
@@ -260,8 +276,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 				shellQuote(opts.project), shellQuote(opts.name))
 		case !looked:
 			e.Message += "; looking for the node failed too, so whether it was made isn't known"
-			e.Hint = fmt.Sprintf("Run `chainstack nodes list --project %s --name %s` to check before running create again.",
-				shellQuote(opts.project), shellQuote(opts.name))
+			e.Hint = waitThenCheck(check)
 		case accepted(err):
 			// The API said yes: a create run again now would make a second node.
 			e.Message += fmt.Sprintf("; no node named %q has appeared in the project yet, after %s",
@@ -546,15 +561,17 @@ func (a *app) creatorCheck(id string, creator nodeCreator, opts *nodesDeleteOpti
 // the one node in the project named name, since the duplicate check found
 // none before the create. The API can hold a create behind the
 // organization's other creates, so it looks again every createSettleInterval
-// for createSettleTimeout. It returns the ids of the nodes with the name at
-// the last look that worked — one is the node, several can't be told apart —
-// and whether any look worked: if none did, nothing is known.
+// for createSettleTimeout. It returns the ids of the nodes with the name as
+// soon as a look finds any — one is the node, several can't be told apart —
+// and whether the last look worked: an empty look followed by failed ones says
+// nothing about a node that appeared in between.
 func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, project, name string) (ids []string, looked bool) {
 	deadline := time.Now().Add(createSettleTimeout)
 	for {
 		found, err := a.nodesNamed(cmd, client, project, name)
-		if err == nil {
-			ids, looked = found, true
+		looked = err == nil
+		if looked {
+			ids = found
 			if len(ids) > 0 {
 				return ids, true
 			}

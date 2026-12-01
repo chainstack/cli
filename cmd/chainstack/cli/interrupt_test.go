@@ -74,8 +74,9 @@ func TestInterrupt_CreateAfterSending(t *testing.T) {
 	assert.Equal(t, "unknown", errObj["outcome"], "the API made the node")
 	assert.Equal(t, "interrupted after the request was sent, before its answer arrived; the change may or may not have been made",
 		errObj["message"])
-	assert.Equal(t, "Run `chainstack nodes list --project PR-1 --name eth-ci` to see whether it was, before running this again.",
-		errObj["hint"])
+	assert.Equal(t, "Wait a few minutes, then run `chainstack nodes list --project PR-1 --name eth-ci` to see whether it was "+
+		"made, before running this again: the API can take minutes to finish a create.", errObj["hint"],
+		"a create can still be waiting in the API: a list read at once could miss it")
 }
 
 func TestInterrupt_CreateBeforeSending(t *testing.T) {
