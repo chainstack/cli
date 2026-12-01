@@ -25,7 +25,8 @@ type searchAPI struct {
 	looked   int
 	onLook   func(n int)
 	answer   string // the create's answer: "" for a 500, "accepted" for a 201 with no resource, "hang500" for a 500 whose body never ends
-	slowRead bool   // reading back the project found hangs until the request is cancelled
+	slowRead bool   // reading back the node or project found hangs until the request is cancelled
+	existing bool   // the node and the project already have the name before the create
 }
 
 func (s *searchAPI) counts() (posted, looked int) {
@@ -36,6 +37,11 @@ func (s *searchAPI) counts() (posted, looked int) {
 
 func (s *searchAPI) look(w http.ResponseWriter, made []any) bool {
 	if s.posted == 0 {
+		if s.existing {
+			b, _ := json.Marshal(map[string]any{"count": len(made), "next": nil, "results": made})
+			_, _ = w.Write(b)
+			return true
+		}
 		return false
 	}
 	state := s.looks[min(s.looked, len(s.looks)-1)]
@@ -66,6 +72,10 @@ func newSearchAPI(t *testing.T, s *searchAPI) *fakeAPI {
 		switch {
 		case r.URL.Path == "/v2/projects/PR-1/":
 			_, _ = w.Write([]byte(`{"id":"PR-1","name":"ci"}`))
+		case r.URL.Path == "/v2/nodes/ND-1/" && s.slowRead: // the node found, read back
+			s.mu.Unlock()
+			<-r.Context().Done()
+			s.mu.Lock()
 		case r.URL.Path == "/v2/projects/PR-7/": // the project a held create made
 			if s.slowRead {
 				s.mu.Unlock()
@@ -236,13 +246,38 @@ func TestCreateSearch_AnAcceptedCreateKeepsItsAnswerOnCtrlC(t *testing.T) {
 // Ctrl-C while the create reads back the project it found, or while a 5xx
 // answer's body is still arriving, exits 130 and never says to run it again.
 func TestCreateSearch_CtrlCAroundTheSearchExits130(t *testing.T) {
-	t.Run("reading back what was found", func(t *testing.T) {
-		t.Cleanup(cli.SetCreateSettle(time.Second, 5*time.Millisecond))
+	for _, tc := range []struct {
+		name, id string
+		args     []string
+	}{
+		{"reading back the node found", "ND-1", append(searchNodeCreate, "--reuse-existing")},
+		{"reading back the project found", "PR-7", []string{"projects", "create", "--name", "staging", "--reuse-existing"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// The create wasn't confirmed, so whether it made what was found stays unknown.
+			t.Cleanup(cli.SetCreateSettle(time.Second, 5*time.Millisecond))
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			s := &searchAPI{looks: []string{"made"}, slowRead: true, onLook: func(int) {
+				go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+			}}
+			h := searchHarness(t, s)
+			h.ctx = ctx
+
+			res := h.run(tc.args...)
+
+			assert.Equal(t, 130, res.code, res.err)
+			errObj := errorOf(t, res.err)
+			assert.Equal(t, tc.id, errObj["resource_id"])
+			assert.Equal(t, "unknown", errObj["outcome"], "it follows a create the API didn't confirm")
+			assert.Contains(t, errObj["hint"], "don't run create again")
+		})
+	}
+	t.Run("reading back what was already there: nothing was sent", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
-		s := &searchAPI{looks: []string{"made"}, slowRead: true, onLook: func(int) {
-			go func() { time.Sleep(50 * time.Millisecond); cancel() }()
-		}}
+		go func() { time.Sleep(100 * time.Millisecond); cancel() }()
+		s := &searchAPI{looks: []string{"empty"}, slowRead: true, existing: true}
 		h := searchHarness(t, s)
 		h.ctx = ctx
 
@@ -251,7 +286,9 @@ func TestCreateSearch_CtrlCAroundTheSearchExits130(t *testing.T) {
 		assert.Equal(t, 130, res.code, res.err)
 		errObj := errorOf(t, res.err)
 		assert.Equal(t, "PR-7", errObj["resource_id"])
-		assert.Contains(t, errObj["hint"], "don't run create again")
+		assert.NotContains(t, errObj, "outcome", "no create was sent")
+		posted, _ := s.counts()
+		assert.Zero(t, posted)
 	})
 	t.Run("a 5xx body still arriving", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())

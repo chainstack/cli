@@ -278,7 +278,7 @@ func interruptedSearch(e *chainstack.Error, err error, kind, check string, ids [
 	case len(ids) == 1:
 		e.ResourceID = ids[0]
 		e.Message += fmt.Sprintf("; %s %s had appeared with the name, probably this one", kind, ids[0])
-		e.Hint = fmt.Sprintf("Run `chainstack %ss get %s` to check it before running create again.", kind, shellQuote(ids[0]))
+		e.Hint = fmt.Sprintf("Run `chainstack %ss get %s` to check it. Don't run create again.", kind, shellQuote(ids[0]))
 	case len(ids) > 1:
 		e.Message += fmt.Sprintf("; %d %ss had appeared with the name: %s", len(ids), kind, strings.Join(ids, ", "))
 	}
@@ -300,12 +300,20 @@ func interruptedBeforeLooking(e *chainstack.Error, err error, check string) *cha
 
 // interruptedReturning is the error for Ctrl-C while a create read back the
 // resource it found with the name: it exists, so the hint is to look at it.
-func interruptedReturning(kind, id string) *chainstack.Error {
-	return &chainstack.Error{
+// After a create the API didn't confirm, the outcome stays unknown, as the
+// create's own error says; before one, nothing was sent.
+func interruptedReturning(kind, id string, unconfirmed bool) *chainstack.Error {
+	e := &chainstack.Error{
 		Code: chainstack.CodeInterrupted, Exit: chainstack.ExitInterrupted, ResourceID: id,
 		Message: fmt.Sprintf("interrupted while reading %s %s, which has the name", kind, id),
 		Hint:    fmt.Sprintf("Run `chainstack %ss get %s` to see it; don't run create again.", kind, shellQuote(id)),
 	}
+	if unconfirmed {
+		e.Outcome = chainstack.OutcomeUnknown
+		e.Message = fmt.Sprintf("interrupted while reading %s %s, which appeared after a create the API didn't confirm",
+			kind, id)
+	}
+	return e
 }
 
 // accepted reports whether a write failed only in its answer: a 2xx arrived,

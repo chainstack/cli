@@ -223,7 +223,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 	if opts.existing != "" {
 		a.printer().Warning("Node %s in %s is already named %q, so it's returned and nothing was created (--reuse-existing).",
 			opts.existing, opts.project, opts.name)
-		return a.returnExisting(cmd, client, current, opts.existing, opts)
+		return a.returnExisting(cmd, client, current, opts.existing, opts, false)
 	}
 
 	created, err := client.CreateNodeRaw(cmd.Context(), body)
@@ -260,7 +260,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 			// that name is the one asked for, whoever's create made it.
 			a.printer().Warning("Node %s named %q appeared in %s after the create was sent; returning it (--reuse-existing).",
 				found, opts.name, opts.project)
-			return a.returnExisting(cmd, client, current, found, opts)
+			return a.returnExisting(cmd, client, current, found, opts, true)
 		case found != "":
 			// It may be another caller's with the same name, so it's named for
 			// the caller to check, never reported as created.
@@ -298,13 +298,14 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 
 // returnExisting is create's result when a node with the name is already
 // there and --reuse-existing asked for it: the node, waited for with --wait.
+// unconfirmed says it appeared after a create the API didn't confirm.
 func (a *app) returnExisting(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string,
-	opts *nodesCreateOptions,
+	opts *nodesCreateOptions, unconfirmed bool,
 ) error {
 	node, err := client.GetNodeRaw(cmd.Context(), id)
 	if err != nil {
 		if cmd.Context().Err() != nil {
-			return interruptedReturning("node", id)
+			return interruptedReturning("node", id, unconfirmed)
 		}
 		e := apiError(err, current)
 		e.ResourceID = id

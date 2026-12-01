@@ -312,7 +312,7 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 	if existing != "" {
 		a.printer().Warning("Project %s is already named %q, so it's returned and nothing was created (--reuse-existing).",
 			existing, opts.name)
-		return a.returnProject(cmd, client, current, existing)
+		return a.returnProject(cmd, client, current, existing, false)
 	}
 	if len(before) > 0 {
 		a.printer().Warning("%s; creating another (--allow-duplicate).", sameName(before, opts.name))
@@ -356,12 +356,15 @@ func (a *app) projectRenameCheck(cmd *cobra.Command, client *cloudapi.Client, cu
 }
 
 // returnProject is create's result when --reuse-existing found the project:
-// the project as the API has it.
-func (a *app) returnProject(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string) error {
+// the project as the API has it. unconfirmed says it appeared after a create
+// the API didn't confirm.
+func (a *app) returnProject(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string,
+	unconfirmed bool,
+) error {
 	project, err := client.GetProjectRaw(cmd.Context(), id)
 	if err != nil {
 		if cmd.Context().Err() != nil {
-			return interruptedReturning("project", id)
+			return interruptedReturning("project", id, unconfirmed)
 		}
 		e := apiError(err, current)
 		e.ResourceID = id
@@ -560,7 +563,7 @@ func (a *app) unconfirmedProjectCreate(cmd *cobra.Command, client *cloudapi.Clie
 		// gets here only when no project had the name before.
 		a.printer().Warning("Project %s named %q appeared after the create was sent; returning it (--reuse-existing).",
 			found, opts.name)
-		return a.returnProject(cmd, client, current, found)
+		return a.returnProject(cmd, client, current, found, true)
 	case found != "":
 		// It may be another caller's with the same name, so it's named for the
 		// caller to check, never reported as created.
