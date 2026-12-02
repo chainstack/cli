@@ -26,7 +26,7 @@ func (a *app) newDeploymentOptionsCmd() *cobra.Command {
 		Use:     "deployment-options",
 		Aliases: []string{"deploy-options"},
 		Short:   "List what the organization can deploy",
-		Long: `deployment-options reads where the organization's plan can deploy a Global
+		Long: `deployment-options reads what the organization's plan can deploy as a Global
 Node: each network, with its blockchain and cloud ids and what its node
 provides. nodes create --network deploys from these rows.`,
 		Example: `  chainstack deployment-options list
@@ -50,16 +50,19 @@ func (a *app) newDeploymentOptionsListCmd() *cobra.Command {
 	opts := &deploymentOptionsListOptions{}
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List where the organization can deploy a Global Node",
+		Short: "List the networks the organization can deploy a Global Node on",
 		Long: `list returns one row per network the organization's plan offers on Global
 Nodes, which nodes create --network deploys. Each row is the API's JSON,
 fields in the API's order; rows for other kinds of node are left out.
 
 Fields: blockchain, cloud, region, provider, protocol, network and features.
-features, the table's INCLUDED, lists what a node from this option gets with no
-add-ons: its data (full, archive, extended) and extra APIs (debug_trace,
-graphql). Add-ons such as Unlimited Node, Warp or MEV protection are installed
-on a node afterwards, in the console. What each value means:
+region names the network that runs the node, not a place: global1 is the
+Chainstack Global Network and global2 the Chainstack Partner Network. Both serve
+from locations worldwide, each request from the one closest to the caller.
+features, which the terminal table heads INCLUDED, lists what a node from this
+option gets with no add-ons: its data (full, archive, extended) and extra APIs
+(debug_trace, graphql). Add-ons such as Unlimited Node, Warp or MEV protection
+are installed on a node afterwards, in the console. What each value means:
 https://docs.chainstack.com/reference/chainstack-platform-api-v2-list-deployment-options
 (the API reference; add .md to the URL for markdown).
 

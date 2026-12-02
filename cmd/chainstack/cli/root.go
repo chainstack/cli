@@ -164,12 +164,13 @@ talks to the Platform API with an API key from the Chainstack console.
 Results go to stdout: a table in a terminal, for people; JSON otherwise, for
 scripts and agents. -o picks a format; --json is short for -o json, and gets
 JSON even in a terminal; -o markdown is for an agent to put in a reply where
-markdown renders. Messages and errors go to stderr. With JSON or YAML output,
-stderr is JSON lines: each line is one {"warning"}, {"request"} (--verbose) or
-{"error"} object. The exceptions are prompts — the key prompt of 'auth login',
-and the confirmation of a delete or a deactivation — which appear only when
-stdin and stderr are both a terminal, and a long list's progress, which shows
-only when stderr is a terminal and is erased once the list is read.
+markdown renders, with field names as its headers, as in JSON. Messages and
+errors go to stderr. With JSON or YAML output, stderr is JSON lines: each line
+is one {"warning"}, {"request"} (--verbose) or {"error"} object. The exceptions
+are prompts — the key prompt of 'auth login', and the confirmation of a delete
+or a deactivation — which appear only when stdin and stderr are both a
+terminal, and a long list's progress, which shows only when stderr is a
+terminal and is erased once the list is read.
 
 The API key comes from 'chainstack auth login', or CHAINSTACK_API_KEY, which
 wins. CHAINSTACK_API_URL overrides the API URL, https://api.chainstack.com, for

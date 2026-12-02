@@ -45,6 +45,11 @@ auth_password and auth_key. Some come from the API's v1 node endpoints, which
 can be missing a node for a while; until then those fields are null, with a
 warning.
 
+A Global Node's region is global1 (the Chainstack Global Network) or global2
+(the Chainstack Partner Network): networks that serve from locations worldwide,
+not places. Other nodes' regions name a data center, as in fra1. status is
+the only health the API reports.
+
 creator says who made it: its id, its kind (api_key, console or unknown) and,
 for an API key, the key's name. A person's email and name are never shown.
 
