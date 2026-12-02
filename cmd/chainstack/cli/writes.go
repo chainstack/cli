@@ -265,8 +265,9 @@ func waitThenCheck(check string) string {
 
 // interruptedSearch is a create's error when Ctrl-C ended the search for what
 // it may have made: exit 130. An accepted create keeps its answer — it was
-// made, don't run it again. Otherwise whether it was made isn't known: the
-// ids that had appeared are named, and the hint says to check later.
+// made, don't run it again. Otherwise whether it was made isn't known. Ids that
+// had appeared with the name are named, and the hint says to check them now and
+// not to run create again; with none, it says to wait, then check.
 func interruptedSearch(e *chainstack.Error, err error, kind, check string, ids []string) *chainstack.Error {
 	e.Code, e.Exit = chainstack.CodeInterrupted, chainstack.ExitInterrupted
 	if accepted(err) {
@@ -281,6 +282,7 @@ func interruptedSearch(e *chainstack.Error, err error, kind, check string, ids [
 		e.Hint = fmt.Sprintf("Run `chainstack %ss get %s` to check it. Don't run create again.", kind, shellQuote(ids[0]))
 	case len(ids) > 1:
 		e.Message += fmt.Sprintf("; %d %ss had appeared with the name: %s", len(ids), kind, strings.Join(ids, ", "))
+		e.Hint = "Run `" + check + "` to check them. Don't run create again."
 	}
 	return e
 }
