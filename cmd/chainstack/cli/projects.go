@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -167,12 +168,15 @@ a create run twice doesn't make two projects nobody can tell apart:
 nothing — so the same create can safely run again — and --allow-duplicate
 creates another anyway.
 
-If the API doesn't confirm the create — no answer in time, or a dropped
-connection — it exits 2 with outcome "unknown": the project may or may not
-exist. It looks the project up by name once: with --reuse-existing, one that
-appeared is returned; otherwise it's named as resource_id, probably this
-create's, to check before running create again. --dry-run says whether the
-name is in use and prints the request.`,
+If the API doesn't confirm the create — no answer within 2 minutes, a dropped
+connection, or a server error — create looks for a new project with the name
+for up to 2 more minutes. With --reuse-existing, one that appears is returned
+(exit 0). Otherwise it exits 2 with outcome "unknown": the project may or may
+not exist, and one that appeared is named as resource_id, probably this
+create's, to check before running create again. Ctrl-C exits 130, with the
+same outcome. When the error says whether the project was made isn't known,
+wait a few minutes before checking. --dry-run says whether the name is in use
+and prints the request.`,
 		Example: `  chainstack projects create --name staging
   chainstack projects create --name staging --description "CI nodes" --dry-run`,
 		Args: noArgs,
@@ -308,7 +312,7 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 	if existing != "" {
 		a.printer().Warning("Project %s is already named %q, so it's returned and nothing was created (--reuse-existing).",
 			existing, opts.name)
-		return a.returnProject(cmd, client, current, existing)
+		return a.returnProject(cmd, client, current, existing, false)
 	}
 	if len(before) > 0 {
 		a.printer().Warning("%s; creating another (--allow-duplicate).", sameName(before, opts.name))
@@ -316,25 +320,7 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 
 	project, err := client.CreateProjectRaw(cmd.Context(), body)
 	if err = sentOrUnreadable(project, err); err != nil {
-		e := writeError(err, current, "", "chainstack projects list --name "+shellQuote(opts.name))
-		if e.Outcome != chainstack.OutcomeUnknown {
-			return e
-		}
-		// A project that appeared may be another caller's with the same name, so
-		// it's named for the caller to check, never reported as created.
-		if found, lookupErr := a.projectCreatedAs(cmd, client, opts.name, before); lookupErr == nil && found != nil {
-			id := idOf(found)
-			if opts.reuseExisting && len(before) == 0 {
-				// The caller made the name the project's identity.
-				a.printer().Warning("Project %s named %q appeared after the create was sent; returning it (--reuse-existing).", id, opts.name)
-				return a.returnProject(cmd, client, current, id)
-			}
-			e.ResourceID = id
-			e.Message += fmt.Sprintf("; a project named %q appeared after it: %s, probably this one", opts.name, id)
-			e.Hint = "Run `chainstack projects get " + shellQuote(id) + "` to check it, or run the same create with " +
-				"--reuse-existing to use it. Don't run create again without one of them."
-		}
-		return e
+		return a.unconfirmedProjectCreate(cmd, client, current, err, opts, before)
 	}
 	id := idOf(project)
 	a.printer().Success("Created project %s.", id)
@@ -370,10 +356,16 @@ func (a *app) projectRenameCheck(cmd *cobra.Command, client *cloudapi.Client, cu
 }
 
 // returnProject is create's result when --reuse-existing found the project:
-// the project as the API has it.
-func (a *app) returnProject(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string) error {
+// the project as the API has it. unconfirmed says it appeared after a create
+// the API didn't confirm.
+func (a *app) returnProject(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context, id string,
+	unconfirmed bool,
+) error {
 	project, err := client.GetProjectRaw(cmd.Context(), id)
 	if err != nil {
+		if cmd.Context().Err() != nil {
+			return interruptedReturning("project", id, unconfirmed)
+		}
 		e := apiError(err, current)
 		e.ResourceID = id
 		return e
@@ -541,24 +533,100 @@ func (a *app) projectsNamed(cmd *cobra.Command, client *cloudapi.Client, name st
 	return ids, nil
 }
 
-// projectCreatedAs finds the project a create that wasn't confirmed may have
-// made: named name, and not one of the ids there before. nil when there's
-// none, or more than one, which can't be told apart.
-func (a *app) projectCreatedAs(cmd *cobra.Command, client *cloudapi.Client, name string, before []string) (json.RawMessage, error) {
-	list, err := client.ListProjectsRaw(cmd.Context(), cloudapi.ProjectFilter{Name: name}, 0)
-	if err != nil {
-		return nil, err
+// unconfirmedProjectCreate is create's error when the API didn't confirm the
+// create: it looks for the project, as nodes create does for a node, and says
+// what it found and what to do next.
+func (a *app) unconfirmedProjectCreate(cmd *cobra.Command, client *cloudapi.Client, current chainstack.Context,
+	err error, opts *projectsCreateOptions, before []string,
+) error {
+	check := "chainstack projects list --name " + shellQuote(opts.name)
+	e := writeError(err, current, "", check)
+	if e.Outcome != chainstack.OutcomeUnknown {
+		return e
 	}
-	var found []json.RawMessage
-	for _, raw := range list.Items {
-		if nameOf(raw) == name && !slices.Contains(before, idOf(raw)) {
-			found = append(found, raw)
+	if cmd.Context().Err() != nil { // after Ctrl-C, no time to look
+		return interruptedBeforeLooking(e, err, check)
+	}
+	a.printer().Warning("The API didn't confirm the create. Looking for a project named %q for up to %s.",
+		opts.name, durationText(createSettleTimeout))
+	ids, looked := a.projectAppeared(cmd, client, opts.name, before)
+	found := ""
+	if len(ids) == 1 {
+		found = ids[0]
+	}
+	switch {
+	case cmd.Context().Err() != nil:
+		// Ctrl-C ended the search early, so it says nothing about the project.
+		return interruptedSearch(e, err, "project", check, ids)
+	case found != "" && opts.reuseExisting:
+		// The caller made the name the project's identity: --reuse-existing
+		// gets here only when no project had the name before.
+		a.printer().Warning("Project %s named %q appeared after the create was sent; returning it (--reuse-existing).",
+			found, opts.name)
+		return a.returnProject(cmd, client, current, found, true)
+	case found != "":
+		// It may be another caller's with the same name, so it's named for the
+		// caller to check, never reported as created.
+		e.ResourceID = found
+		e.Message += fmt.Sprintf("; a project named %q appeared after it: %s, probably this one", opts.name, found)
+		e.Hint = "Run `chainstack projects get " + shellQuote(found) + "` to check it, or run the same create with " +
+			"--reuse-existing to use it. Don't run create again without one of them."
+		if opts.allowDuplicate { // --reuse-existing would find the project that had the name before
+			e.Hint = "Run `chainstack projects get " + shellQuote(found) + "` to check it. Don't run create again."
+		}
+	case len(ids) > 1:
+		e.Message += fmt.Sprintf("; %d projects named %q appeared after it: %s, so which is this one isn't known",
+			len(ids), opts.name, strings.Join(ids, ", "))
+		e.Hint = "Run `" + check + "` to check them. Don't run create again."
+	case !looked && accepted(err): // the API said yes: keep its "don't run this again"
+		e.Message += "; looking for the project failed too"
+	case !looked:
+		e.Message += "; looking for the project failed too, so whether it was made isn't known"
+		e.Hint = waitThenCheck(check)
+	case accepted(err):
+		// The API said yes: a create run again now would make a second project.
+		e.Message += fmt.Sprintf("; no new project named %q has appeared yet, after %s",
+			opts.name, durationText(createSettleTimeout))
+		e.Hint = "Don't run the create again yet: run `" + check + "` in a few minutes to find the project."
+	case opts.allowDuplicate:
+		// --reuse-existing would return the project that had the name before.
+		e.Message += fmt.Sprintf("; no new project named %q appeared within %s, so it probably wasn't made",
+			opts.name, durationText(createSettleTimeout))
+		e.Hint = waitThenCheck(check)
+	default:
+		e.Message += fmt.Sprintf("; no project named %q appeared within %s, so it probably wasn't made",
+			opts.name, durationText(createSettleTimeout))
+		e.Hint = "Run the same create with --reuse-existing to try again safely: it returns the project if it appears after all."
+	}
+	return e
+}
+
+// projectAppeared is the id of the project a create that wasn't confirmed may
+// have made: named name, and not one of the ids there before. The API can hold
+// a create, so it looks again every createSettleInterval for
+// createSettleTimeout. It returns the new ids as soon as a look finds any —
+// one is the project, several can't be told apart — and whether the last look
+// worked.
+func (a *app) projectAppeared(cmd *cobra.Command, client *cloudapi.Client, name string, before []string) (ids []string, looked bool) {
+	deadline := time.Now().Add(createSettleTimeout)
+	for {
+		list, err := client.ListProjectsRaw(cmd.Context(), cloudapi.ProjectFilter{Name: name}, 0)
+		looked = err == nil
+		if looked {
+			ids = nil
+			for _, raw := range list.Items {
+				if id := idOf(raw); id != "" && nameOf(raw) == name && !slices.Contains(before, id) {
+					ids = append(ids, id)
+				}
+			}
+			if len(ids) > 0 {
+				return ids, true
+			}
+		}
+		if !time.Now().Before(deadline) || sleepCtx(cmd.Context(), createSettleInterval) != nil {
+			return ids, looked
 		}
 	}
-	if len(found) != 1 {
-		return nil, nil
-	}
-	return found[0], nil
 }
 
 // projectExists checks that a project exists, and sets id to the project's id

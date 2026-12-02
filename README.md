@@ -82,7 +82,9 @@ Every command has `--help`, with its fields, flags and examples.
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same
   create again — after a timeout, or in a re-run CI job — is safe. Give each task its
-  own name; `--allow-duplicate` makes a second one anyway.
+  own name; `--allow-duplicate` makes a second one anyway. When an error with outcome
+  `unknown` says to wait, wait a few minutes before checking: the API can take minutes
+  to finish a create.
 - **Deleting what a person made:** a node created in the console, rather than with an
   API key, also needs `--allow-console-created` to be deleted with `--yes` or without a
   terminal.
