@@ -26,8 +26,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   connection, a server error — is looked for, for up to 2 more minutes, before the CLI says
   what to do; `nodes create --allow-duplicate` doesn't look. It says the create probably
   wasn't made only when the search ran its course and its last look worked. A search that
-  Ctrl-C ended exits 130; it, and one whose last look failed, say whether it was made isn't
-  known and to check again in a few minutes.
+  Ctrl-C ended exits 130. When nothing with the name had appeared, it, and a search whose
+  last look failed, say whether it was made isn't known and to check again in a few minutes;
+  when something had, they name it and say to check it instead of running create again.
 - `creator` on nodes and projects says who made one: its id, its kind (`api_key`,
   `console` or `unknown`) and, for an API key, the key's name. The API also sends the
   person's email and name; the CLI never shows them, so output pasted into a chat or kept
