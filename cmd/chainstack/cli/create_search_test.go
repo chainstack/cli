@@ -3,6 +3,7 @@ package cli_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/chainstack/cli/cmd/chainstack/cli"
+	"github.com/chainstack/cli/internal/chainstack"
 )
 
 // searchAPI is a fake API for one create whose answer is lost: the create is
@@ -328,4 +330,21 @@ func TestCreateSearch_ARowWithoutAnIDDoesNotEndTheSearch(t *testing.T) {
 			assert.Greater(t, looked, 1, "it kept looking")
 		})
 	}
+}
+
+// Ctrl-C between the search's return and its result, with several resources
+// found: as on the uninterrupted path, the hint is not to run create again,
+// since another create would add one more.
+func TestCreateSearch_InterruptedWithSeveralFoundSaysDontRunAgain(t *testing.T) {
+	e := &chainstack.Error{
+		Code: chainstack.CodeServerError, Message: "the request was sent, and the API answered HTTP 500",
+		Outcome: chainstack.OutcomeUnknown, Exit: chainstack.ExitTransient,
+	}
+
+	got := cli.InterruptedSearch(e, errors.New("500"), "project", "chainstack projects list --name staging",
+		[]string{"PR-7", "PR-8"})
+
+	assert.Equal(t, chainstack.ExitInterrupted, got.Exit)
+	assert.Contains(t, got.Message, "2 projects had appeared with the name: PR-7, PR-8")
+	assert.Equal(t, "Run `chainstack projects list --name staging` to check them. Don't run create again.", got.Hint)
 }

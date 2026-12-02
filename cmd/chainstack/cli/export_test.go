@@ -24,3 +24,8 @@ var DetectAgent = detectAgent
 
 // Interrupted exposes interrupted to the tests.
 var Interrupted = interrupted
+
+// InterruptedSearch exposes interruptedSearch to the tests: the moment it
+// covers, Ctrl-C between the search's return and its result, is too narrow
+// to reach through a command.
+var InterruptedSearch = interruptedSearch

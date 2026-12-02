@@ -281,6 +281,7 @@ func interruptedSearch(e *chainstack.Error, err error, kind, check string, ids [
 		e.Hint = fmt.Sprintf("Run `chainstack %ss get %s` to check it. Don't run create again.", kind, shellQuote(ids[0]))
 	case len(ids) > 1:
 		e.Message += fmt.Sprintf("; %d %ss had appeared with the name: %s", len(ids), kind, strings.Join(ids, ", "))
+		e.Hint = "Run `" + check + "` to check them. Don't run create again."
 	}
 	return e
 }
