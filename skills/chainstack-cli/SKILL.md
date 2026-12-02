@@ -43,7 +43,12 @@ with the close names when it matches nothing.
   takes a while: when you need only a few, add `--limit` (it stops reading once that many
   match, unless `--order-by`, `--type` or `--archive` is set); otherwise get what you need in
   one call, or save the JSON and query that with `jq`.
-- To show results to a person, add `-o markdown`. Don't set `CHAINSTACK_OUTPUT` for the
+- A Global Node's `region` is a network such as `global1` (Chainstack Global Network) or
+  `global2` (Chainstack Partner Network), which serve from locations worldwide; it isn't a
+  place, and the API doesn't say which data centers serve one. `nodes list` and `get` show a
+  node's health only as `status`, with no sync lag or client version.
+- To show results to a person, add `-o markdown`. It uses field names, as JSON does: as column
+  headers in a list, as row labels for one resource. Don't set `CHAINSTACK_OUTPUT` for the
   session: it changes what your pipes get.
 
 ## Exit codes
