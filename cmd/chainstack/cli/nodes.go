@@ -48,8 +48,8 @@ warning.
 A Global Node's region is a network such as global1 (the Chainstack Global
 Network) or global2 (the Chainstack Partner Network), which serve from
 locations worldwide; it isn't a place. Other nodes' regions name a data center,
-as in fra1. A node's health shows only as status: nodes doesn't show sync lag
-or the client's version.
+as in fra1. status is the health the API sends today; chainstack adds no sync
+lag or client version of its own.
 
 creator says who made it: its id, its kind (api_key, console or unknown) and,
 for an API key, the key's name. A person's email and name are never shown.
