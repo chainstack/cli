@@ -194,3 +194,10 @@ func TestFromAPI_AnUnreadableResponseIsNotANetworkError(t *testing.T) {
 	e = chainstack.FromAPI(fmt.Errorf("cloud: read response https://api.example.test/v2/projects/: %w", context.DeadlineExceeded))
 	assert.Equal(t, chainstack.CodeTimeout, e.Code)
 }
+
+func TestFromAPI_AResponseTooLargeIsItsOwnCode(t *testing.T) {
+	e := chainstack.FromAPI(fmt.Errorf("get: %w", &cloudapi.ResponseTooLargeError{Limit: cloudapi.MaxResponseBytes}))
+	assert.Equal(t, "response_too_large", e.Code)
+	assert.Equal(t, "the Chainstack API's response was larger than 64 MiB, so chainstack stopped reading it", e.Message)
+	assert.Equal(t, chainstack.ExitTransient, e.Exit)
+}

@@ -51,6 +51,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- A response from the API is read up to 64 MiB, counted decompressed; past that, reading
+  stops with `response_too_large` (exit 2), so a broken server or proxy can't exhaust
+  memory.
 - The API key goes only where it should. A `CHAINSTACK_API_URL` other than the default gets
   a warning naming its host, and plain `http://` to a machine other than localhost is
   refused before the key is sent, unless `CHAINSTACK_ALLOW_HTTP=1` opts in.
