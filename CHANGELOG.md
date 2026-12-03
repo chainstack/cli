@@ -49,7 +49,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   create; `--allow-duplicate` goes ahead anyway.
 - A node's or project's name is checked before any request, `--dry-run` included: at most
   255 characters, as the API takes, and at least one visible character. A name of only
-  spaces or zero-width characters is refused.
+  spaces, zero-width characters, Hangul fillers or blank Braille is refused.
+- `completion` takes one of bash, zsh or fish, and its refusal of anything else doesn't
+  repeat what was typed.
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed

@@ -23,6 +23,10 @@ func TestNames_TheAPIsLengthLimitAndVisibleCharacters(t *testing.T) {
 			{long, "--name is 256 characters; a "},
 			{zeroWidth, "--name has no visible characters"},
 			{"\u200b \u00a0\u2060", "--name has no visible characters"},
+			{"\u3164\u3164", "--name has no visible characters"},        // HANGUL FILLER
+			{"\u115f\u1160\uffa0", "--name has no visible characters"},  // the other Hangul fillers
+			{"\u2800\u2800\u2800", "--name has no visible characters"},  // BRAILLE PATTERN BLANK
+			{"\u3164 \u2800\u200b", "--name has no visible characters"}, // mixed
 		} {
 			res := h.run(append(prefix, "--name", tc.name)...)
 			require.Equal(t, 1, res.code, prefix)
@@ -34,7 +38,7 @@ func TestNames_TheAPIsLengthLimitAndVisibleCharacters(t *testing.T) {
 
 		// 255 characters, an emoji, and a name with a zero-width space among
 		// letters pass the name check; with no key, the command then stops at exit 4.
-		for _, name := range []string{strings.Repeat("é", 255), "🚀", "a\u200bb"} {
+		for _, name := range []string{strings.Repeat("é", 255), "🚀", "a\u200bb", "한국어", "\u3164x", "⠁"} {
 			res := h.run(append(prefix, "--name", name)...)
 			assert.Equal(t, 4, res.code, "%v %q: %s", prefix, name, res.err)
 		}

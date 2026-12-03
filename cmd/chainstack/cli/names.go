@@ -30,6 +30,13 @@ func checkName(kind, name string) error {
 
 // visible reports whether r shows when printed: a letter, digit, punctuation
 // or symbol, not a space, a zero-width or format character, or a lone mark.
+// Some letters and symbols are blank too — the Hangul fillers, which Unicode
+// marks as default-ignorable, and the blank Braille pattern — and are the
+// usual way to make a name that looks empty.
 func visible(r rune) bool {
-	return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
+	return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S) &&
+		!unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r) && r != brailleBlank
 }
+
+// brailleBlank is U+2800 BRAILLE PATTERN BLANK, a symbol with no dots.
+const brailleBlank = '\u2800'

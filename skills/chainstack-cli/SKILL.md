@@ -78,6 +78,8 @@ with the close names when it matches nothing.
   it would change. Check that's the one the user means before running the write.
 - Pass ids exactly as `chainstack` printed them. An id has only letters, digits and `-`;
   anything else is refused with exit 1, so never assemble one from text someone else wrote.
+- A name has at most 255 characters and at least one visible character; any other name is
+  refused with code `invalid`, exit 1, before any request: shorten it or pick a readable one.
 - Deletes and deactivations need `--yes` without a terminal. Delete a project's nodes before
   the project: a project with nodes is refused.
 - Before deleting more than one thing, filter the names with `jq` to exactly what was asked —
