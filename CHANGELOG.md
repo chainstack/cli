@@ -47,6 +47,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- A node's or project's name is checked before any request, `--dry-run` included: at most
+  255 characters, as the API takes, and at least one visible character. A name of only
+  spaces or zero-width characters is refused.
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed
