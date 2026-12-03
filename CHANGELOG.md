@@ -49,6 +49,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- The API key goes only where it should. A `CHAINSTACK_API_URL` other than the default gets
+  a warning naming its host, and plain `http://` to a machine other than localhost is
+  refused before the key is sent, unless `CHAINSTACK_ALLOW_HTTP=1` opts in.
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed

@@ -175,7 +175,9 @@ the list is read.
 
 The API key comes from 'chainstack auth login', or CHAINSTACK_API_KEY, which
 wins. CHAINSTACK_API_URL overrides the API URL, https://api.chainstack.com, for
-a run; CHAINSTACK_OUTPUT overrides the output format.
+a run, with a warning naming the host; plain http:// to another machine is
+refused unless CHAINSTACK_ALLOW_HTTP=1. CHAINSTACK_OUTPUT overrides the output
+format.
 
 In JSON and YAML a list is {"schema", "items", "has_more"}, not an array: the
 rows are in items, as in chainstack nodes list --json | jq '.items[].id'. Every
@@ -322,7 +324,9 @@ func (a *app) apiContext() (chainstack.Context, error) {
 	if err := checkAPIURL(current.APIURL); err != nil {
 		return chainstack.Context{}, err
 	}
-	a.warnIfPlainHTTP(current.APIURL)
+	if err := a.checkKeyDestination(current.APIURL); err != nil {
+		return chainstack.Context{}, err
+	}
 	a.warnIfKeyOverridden(current)
 	return current, nil
 }
@@ -366,18 +370,44 @@ func (a *app) client(apiURL, apiKey string) *cloudapi.Client {
 	return cloudapi.NewClient(apiURL, apiKey, opts...)
 }
 
-// warnIfPlainHTTP warns when the API key would cross the network unencrypted.
-// It doesn't block: local development uses http.
-func (a *app) warnIfPlainHTTP(apiURL string) {
+// envAllowHTTP lets the API key go over plain http:// to another machine.
+const envAllowHTTP = "CHAINSTACK_ALLOW_HTTP"
+
+// checkKeyDestination runs before the API key is sent anywhere. Anything that
+// can set one environment variable — a project's .envrc, a CI variable — can
+// point CHAINSTACK_API_URL elsewhere, so plain http:// to another machine is
+// refused unless CHAINSTACK_ALLOW_HTTP opts in, and any API URL but the
+// default one is named in a warning. This machine is exempt: local
+// development and test listeners run there.
+func (a *app) checkKeyDestination(apiURL string) error {
 	u, err := url.Parse(apiURL)
-	if err != nil || u.Scheme != "http" {
-		return
+	if err != nil {
+		return checkAPIURL(apiURL)
 	}
 	host := u.Hostname()
-	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
-		return
+	if ip := net.ParseIP(host); strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback()) {
+		return nil
 	}
-	a.printer().Warning("Sending the API key over plain HTTP to %s", u.Host)
+	if u.Scheme == "http" {
+		if !envOn(a.io.Getenv(envAllowHTTP)) {
+			return chainstack.Invalid(fmt.Sprintf("CHAINSTACK_API_URL is plain http:// to %s, so the API key would cross the "+
+				"network unencrypted; nothing was sent", u.Host),
+				"Use https://, or set "+envAllowHTTP+"=1 if you mean to send it unencrypted.")
+		}
+		a.printer().Warning("Sending the API key over plain HTTP to %s (%s is set)", u.Host, envAllowHTTP)
+		return nil
+	}
+	if def, err := url.Parse(chainstack.DefaultAPIURL); err == nil && !strings.EqualFold(u.Host, def.Host) {
+		a.printer().Warning("Sending the API key to %s, not %s: CHAINSTACK_API_URL is set.", u.Host, def.Host)
+	}
+	return nil
+}
+
+// envOn reports whether an opt-in environment variable is on: 1 or true, as
+// strconv.ParseBool reads them.
+func envOn(value string) bool {
+	on, err := strconv.ParseBool(strings.TrimSpace(value))
+	return err == nil && on
 }
 
 // groupRunE is the RunE of a command group: help with no arguments, an

@@ -24,9 +24,10 @@ upgrade to the latest version to get them.
   `~/.config/chainstack/config.yaml`, readable only by you (mode 0600).
 - `CHAINSTACK_API_KEY` overrides the stored key.
 - It's sent only to the configured API URL, in the `Authorization` header. The
-  default URL is HTTPS; chainstack warns before sending the key to a plain-HTTP URL
-  other than localhost. A redirect to another host is refused, and `--verbose` never
-  shows headers.
+  default URL is HTTPS. A `CHAINSTACK_API_URL` that points elsewhere gets a warning
+  naming the host, and one with plain `http://` to a machine other than localhost is
+  refused before anything is sent, unless `CHAINSTACK_ALLOW_HTTP=1` is set. A redirect
+  to another host is refused, and `--verbose` never shows headers.
 - Output shows only the key's public prefix, the part before the dot.
 
 ## Verifying a release
