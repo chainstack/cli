@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"io"
+	"log"
 	"os"
 	"os/signal"
 	"sync/atomic"
@@ -14,6 +16,11 @@ import (
 )
 
 func main() {
+	// net/http logs some protocol errors through the standard logger, with
+	// bytes the server sent, around the CLI's own output and its redaction of
+	// the API key. chainstack logs nothing itself, so nothing is lost.
+	log.SetOutput(io.Discard)
+
 	// The first Ctrl-C (or SIGTERM, as a CI system sends to cancel a job)
 	// cancels the run, so the command can say what it knows; a second one
 	// ends the process at once. A signal the process started with ignored,
