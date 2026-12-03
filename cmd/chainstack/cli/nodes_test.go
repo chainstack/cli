@@ -241,7 +241,11 @@ func TestNodesList_MasksCredentialsInEveryFormat(t *testing.T) {
 		res := h.run(append([]string{"nodes", "list"}, args...)...)
 		require.Equal(t, 0, res.code, "%v: %s", args, res.err)
 		assertNoCredentials(t, res.out, args)
-		assert.Contains(t, res.out, "****", args)
+		masked := "****"
+		if slices.Contains(args, "markdown") {
+			masked = `\*\*\*\*` // renders as ****
+		}
+		assert.Contains(t, res.out, masked, args)
 
 		shown := h.run(append([]string{"nodes", "list", "--show-credentials"}, args...)...)
 		require.Equal(t, 0, shown.code, "%v: %s", args, shown.err)

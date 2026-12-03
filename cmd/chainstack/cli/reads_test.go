@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -677,7 +678,11 @@ func TestReads_TablesDontPassControlCharactersToTheTerminal(t *testing.T) {
 		for _, c := range []string{"\x1b", "\a", "\r"} {
 			assert.NotContains(t, res.out, c, "%v", args)
 		}
-		assert.Contains(t, res.out, `prod\x1b[2J\x1b]0;pwned\x07 FAKE`, "%v: shown escaped", args)
+		want := `prod\x1b[2J\x1b]0;pwned\x07 FAKE`
+		if slices.Contains(args, "markdown") {
+			want = `prod\\x1b\[2J\\x1b\]0;pwned\\x07 FAKE` // renders as the table shows it
+		}
+		assert.Contains(t, res.out, want, "%v: shown escaped", args)
 	}
 
 	h.outTTY = false

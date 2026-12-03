@@ -408,12 +408,26 @@ func markdownRows(rows []Row) string {
 	return sb.String()
 }
 
-// markdownCell escapes backslashes, then pipes, so a value can't end its cell
-// and fake a column.
+// markdownCell makes a value safe in a markdown table cell: safe for a
+// terminal first, then escaped, so a value can't end its cell and fake a
+// column, or turn into a link, an image or HTML.
 func markdownCell(s string) string {
-	s = terminalSafe(strings.ReplaceAll(s, `\`, `\\`))
-	return strings.ReplaceAll(s, "|", `\|`)
+	return markdownEscaper.Replace(terminalSafe(s))
 }
+
+// markdownEscaper backslash-escapes what markdown would act on in a cell:
+// a pipe that ends the cell, the brackets, parentheses and ! of a link or an
+// image, < and > of HTML and autolinks, and the marks of emphasis, code and
+// strikethrough. Names are written by anyone in the organization, so a name
+// must stay text where the table renders: no link to click, no image to load.
+// _ stays as it is: field names and many node names are snake_case, and an
+// underscore inside a word never starts emphasis.
+var markdownEscaper = strings.NewReplacer(
+	`\`, `\\`, "|", `\|`,
+	"[", `\[`, "]", `\]`, "(", `\(`, ")", `\)`, "!", `\!`,
+	"<", `\<`, ">", `\>`,
+	"*", `\*`, "`", "\\`", "~", `\~`,
+)
 
 // terminalSafe makes a string safe to show in a terminal. Values come from the
 // API, and org members set many of them — project names, origins, emails — so

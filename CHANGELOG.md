@@ -39,7 +39,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
   about what a change opens or closes.
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
-  `--fields` to pick fields. Every list returns all rows; `--limit` caps them.
+  `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
+  `-o markdown`, values are escaped, so a name stays text where the table renders: no
+  link, image or HTML from what someone typed.
 - Errors as one JSON line on stderr with JSON output, each with a code and a hint; exit
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
