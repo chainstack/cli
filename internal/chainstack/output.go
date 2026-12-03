@@ -416,15 +416,17 @@ func markdownCell(s string) string {
 }
 
 // markdownEscaper backslash-escapes what markdown would act on in a cell:
-// a pipe that ends the cell, the brackets, parentheses and ! of a link or an
-// image, < and > of HTML and autolinks, and the marks of emphasis, code and
-// strikethrough. Names are written by anyone in the organization, so a name
-// must stay text where the table renders: no link to click, no image to load.
-// _ stays as it is: field names and many node names are snake_case, and an
-// underscore inside a word never starts emphasis.
+// a pipe that ends the cell, the brackets of a link or an image, < and > of
+// HTML and autolinks, and the marks of emphasis, code and strikethrough. Names
+// are written by anyone in the organization, so a name must stay text where
+// the table renders: no link to click, no image to load. Parentheses and !
+// stay as they are, as in "Prod (EU)": with its brackets escaped, nothing
+// makes them a link or an image. So does _: field names and many node names
+// are snake_case, and an underscore inside a word never starts emphasis. A
+// bare URL still renders as a link, showing where it goes.
 var markdownEscaper = strings.NewReplacer(
 	`\`, `\\`, "|", `\|`,
-	"[", `\[`, "]", `\]`, "(", `\(`, ")", `\)`, "!", `\!`,
+	"[", `\[`, "]", `\]`,
 	"<", `\<`, ">", `\>`,
 	"*", `\*`, "`", "\\`", "~", `\~`,
 )

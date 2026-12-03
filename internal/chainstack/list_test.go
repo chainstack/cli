@@ -374,7 +374,7 @@ func TestMarkdown_NamesStayText(t *testing.T) {
 	name, err := json.Marshal("![x](https://example.com/a.png) [click](https://example.com) <img src=x> **bold** `code` ~~gone~~ eth_node_cli_test")
 	require.NoError(t, err)
 	item := objects(t, `{"id":"PR-1","name":`+string(name)+`,"created_at":"2026-10-01T09:30:00Z"}`)[0]
-	want := `\!\[x\]\(https://example.com/a.png\) \[click\]\(https://example.com\) \<img src=x\> ` +
+	want := `!\[x\](https://example.com/a.png) \[click\](https://example.com) \<img src=x\> ` +
 		"\\*\\*bold\\*\\* \\`code\\` \\~\\~gone\\~\\~ eth_node_cli_test"
 
 	p, out, _ := printTo(chainstack.FormatMarkdown)
@@ -385,5 +385,10 @@ func TestMarkdown_NamesStayText(t *testing.T) {
 	p, out, _ = printTo(chainstack.FormatMarkdown)
 	require.NoError(t, p.Resource(item, chainstack.RowsFor(item, testColumns)))
 	assert.Contains(t, out.String(), "| name | "+want+" |", "a get's row")
-	assert.NotRegexp(t, `\]\(|!\[|(^|[^\\])<img`, out.String(), "no link, image or tag left unescaped")
+	assert.NotRegexp(t, `(^|[^\\])\]\(|!\[|(^|[^\\])<img`, out.String(), "no link, image or tag left unescaped")
+
+	p, out, _ = printTo(chainstack.FormatMarkdown)
+	plain := objects(t, `{"id":"PR-2","name":"Prod (EU) — v2.1!","created_at":"2026-10-01T09:30:00Z"}`)[0]
+	require.NoError(t, p.Resource(plain, chainstack.RowsFor(plain, testColumns)))
+	assert.Contains(t, out.String(), "| name | Prod (EU) — v2.1! |", "nothing to escape")
 }
