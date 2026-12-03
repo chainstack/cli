@@ -62,10 +62,13 @@ Every command has `--help`, with its fields, flags and examples.
 
 - **Output:** a table in a terminal, for people; JSON otherwise, for scripts and agents.
   `-o json|yaml|table|markdown` picks one; `--json` is short for `-o json`, and gets JSON
-  even in a terminal; `--fields id,name` keeps only those fields.
+  even in a terminal; `--fields id,name` keeps only those fields. In `-o markdown`, values
+  are escaped, so a name stays text where the table renders: no link, image or HTML.
 - **Errors:** with JSON or YAML output, stderr is JSON lines: `{"warning"}`, `{"error"}`
   and, with `--verbose`, `{"request"}` objects. An error never repeats what was typed, in
-  case it's an API key in the wrong place: it names the flag, never its value.
+  case it's an API key in the wrong place: it names the flag, never its value. As a
+  backstop, all output has the API key in use replaced by `<redacted>`. A response over
+  64 MiB isn't read: it's `response_too_large`, exit 2.
 - **Ids:** pass them as chainstack prints them. An id has only letters, digits and `-`;
   anything else is refused with exit 1 before any request.
 - **Exit codes:** 0 success; 1 fix the command or its input; 2 a transient or server
@@ -75,17 +78,19 @@ Every command has `--help`, with its fields, flags and examples.
 - **The key:** set `CHAINSTACK_API_KEY`, or pipe it in once with
   `chainstack auth login --api-key-stdin`. Never pass it as an argument.
   `CHAINSTACK_API_KEY` wins over a stored key; if it's rejected, unset it and remove it
-  from your shell profile.
+  from your shell profile. A `CHAINSTACK_API_URL` other than the default gets a warning
+  naming its host; plain `http://` to a machine other than localhost is refused, unless
+  `CHAINSTACK_ALLOW_HTTP=1`.
 - **Writes:** `--dry-run` runs the checks and prints the request and the organization it
   would change; deletes ask for confirmation in a terminal and need `--yes` elsewhere.
 - **Retries:** a create refuses a name already in use — a node's in its project, a
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same
   create again — after a timeout, or in a re-run CI job — is safe. A node is returned
-  only if it's on the network asked for; one with the name on another network is refused. Give each task its
-  own name; `--allow-duplicate` makes a second one anyway. When an error with outcome
-  `unknown` says to wait, wait a few minutes before checking: the API can take minutes
-  to finish a create.
+  only if it's on the network asked for; one with the name on another network is
+  refused. Give each task its own name; `--allow-duplicate` makes a second one anyway.
+  When an error with outcome `unknown` says to wait, wait a few minutes before checking:
+  the API can take minutes to finish a create.
 - **Deleting what a person made:** a node created in the console, rather than with an
   API key, also needs `--allow-console-created` to be deleted with `--yes` or without a
   terminal.

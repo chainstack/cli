@@ -16,7 +16,8 @@ Run `chainstack auth status --json`. Exit 4 means the key is missing or rejected
 the user to run `chainstack auth login`. If the hint names `CHAINSTACK_API_KEY`, an exported
 key was rejected: ask them to remove it from their shell profile too, then restart you. Never
 look for a key elsewhere, since one found in a file or shell profile can belong to another
-organization, and never print one.
+organization, and never print one. If an error says `CHAINSTACK_API_URL` is plain `http://`,
+stop and ask: never set `CHAINSTACK_ALLOW_HTTP` or change `CHAINSTACK_API_URL` yourself.
 
 ## Commands
 
@@ -48,8 +49,10 @@ with the close names when it matches nothing.
   place, and the API doesn't say which data centers serve one. `status` is the health the API
   sends today; `chainstack` adds no sync lag or client version of its own.
 - To show results to a person, add `-o markdown`. It uses field names, as JSON does: as column
-  headers in a list, as row labels for one resource. Don't set `CHAINSTACK_OUTPUT` for the
-  session: it changes what your pipes get.
+  headers in a list, as row labels for one resource. Values are escaped, so a name someone
+  wrote stays text: no link or image. Don't set `CHAINSTACK_OUTPUT` for the session: it
+  changes what your pipes get.
+- `<redacted>` in output is the API key, hidden wherever it turned up. Don't try to get it back.
 
 ## Exit codes
 
