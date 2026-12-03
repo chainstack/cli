@@ -65,6 +65,30 @@ func TestNodesCreate_ReuseExistingReturnsOnlyANodeOnTheNetworkAskedFor(t *testin
 		})
 	}
 
+	t.Run("a node the list gives nothing to compare by isn't returned", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.appendNodeOn("eth-ci", "", "", "") })
+		h := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI})
+
+		for _, extra := range [][]string{{"--reuse-existing"}, {"--reuse-existing", "--dry-run"}} {
+			res := h.run(create(extra...)...)
+			assert.Equal(t, 1, res.code, extra)
+			assert.Contains(t, res.out+res.err, `ND-1 in PR-1 is already named \"eth-ci\", but the node list doesn't say what it runs on`, extra)
+		}
+		assert.Empty(t, api.writes())
+	})
+
+	t.Run("a node the list gives only some fields for is compared by those", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.appendNodeOn("eth-ci", "ethereum-sepolia-testnet", "BC-1", "") })
+		h := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI})
+
+		res := h.run(create("--reuse-existing")...)
+		require.Equal(t, 0, res.code, res.err)
+		assert.Equal(t, "ND-1", decode(t, res.out)["id"], "no cloud to compare, and the rest matches")
+		assert.Empty(t, api.writes())
+	})
+
 	t.Run("a node with the name on another network appears after an unconfirmed create: it isn't returned", func(t *testing.T) {
 		api := newNodeWritesAPI(t)
 		api.set(func(api *nodeWritesAPI) { api.failWrite = failDropThenAppear; api.appearElsewhere = true })

@@ -359,12 +359,13 @@ func (a *app) nodeCreateChecks(cmd *cobra.Command, client *cloudapi.Client, curr
 		switch {
 		case len(before) == 0:
 			checks = append(checks, passed("duplicate", fmt.Sprintf("no node in %s is named %q", opts.project, opts.name)))
-		case opts.reuseExisting && len(before) == 1 && opts.blockchain != "" && !opts.asked(named[0]):
+		case opts.reuseExisting && len(before) == 1 && opts.blockchain != "" && (opts.differs(named[0]) || !named[0].known()):
 			// Returning it would hand back a node on another network as the one
-			// asked for: a mainnet endpoint for a testnet task.
+			// asked for — a mainnet endpoint for a testnet task — or one that
+			// can't be checked.
 			checks = append(checks, failed("duplicate", &chainstack.Error{
 				Code: chainstack.CodeDuplicate,
-				Message: fmt.Sprintf("%s in %s is already named %q, but it %s; --reuse-existing returns only a node like the one asked for",
+				Message: fmt.Sprintf("%s in %s is already named %q, but %s; --reuse-existing returns only a node like the one asked for",
 					before[0], opts.project, opts.name, opts.unlike(named[0])),
 				Hint:       "Pick another name, or check that node with `chainstack nodes get " + shellQuote(before[0]) + "`.",
 				ResourceID: before[0],
@@ -545,27 +546,33 @@ func idsOf(nodes []namedNode) []string {
 	return ids
 }
 
-// asked reports whether n runs on the deployment option the create asks for:
-// the same blockchain and cloud, so the same network and kind of node. A node
-// listed without them is compared by network; one without that either can't
-// be told apart, so it counts.
-func (opts *nodesCreateOptions) asked(n namedNode) bool {
-	switch {
-	case n.Blockchain != "" || n.Cloud != "":
-		return strings.EqualFold(n.Blockchain, opts.blockchain) && strings.EqualFold(n.Cloud, opts.cloud)
-	case n.Network != "":
-		return strings.EqualFold(n.Network, opts.network)
-	}
-	return true
+// differs reports whether something the node list gives for n differs from
+// the deployment option the create asks for: its blockchain, cloud or
+// network, which together are the network and the kind of node. What the
+// list doesn't give isn't compared.
+func (opts *nodesCreateOptions) differs(n namedNode) bool {
+	return (n.Blockchain != "" && !strings.EqualFold(n.Blockchain, opts.blockchain)) ||
+		(n.Cloud != "" && !strings.EqualFold(n.Cloud, opts.cloud)) ||
+		(n.Network != "" && !strings.EqualFold(n.Network, opts.network))
 }
 
-// unlike says how n differs from the node the create asks for.
+// known reports whether the node list gives anything to compare n by.
+func (n namedNode) known() bool {
+	return n.Blockchain != "" || n.Cloud != "" || n.Network != ""
+}
+
+// unlike says how n differs from the node the create asks for, or that the
+// node list doesn't say what it runs on.
 func (opts *nodesCreateOptions) unlike(n namedNode) string {
-	if !strings.EqualFold(n.Network, opts.network) {
-		return fmt.Sprintf("runs on %s, not %s", cmp.Or(n.Network, "another network"), opts.network)
+	switch {
+	case !n.known():
+		return "the node list doesn't say what it runs on"
+	case n.Network != "" && !strings.EqualFold(n.Network, opts.network):
+		return fmt.Sprintf("it runs on %s, not %s", n.Network, opts.network)
 	}
-	return fmt.Sprintf("runs on %s as blockchain %s on cloud %s, not as %s's Global Node, %s on %s",
-		n.Network, cmp.Or(n.Blockchain, "unknown"), cmp.Or(n.Cloud, "unknown"), opts.network, opts.blockchain, opts.cloud)
+	return fmt.Sprintf("it runs on %s as blockchain %s on cloud %s, not as %s's Global Node, %s on %s",
+		cmp.Or(n.Network, opts.network), cmp.Or(n.Blockchain, "unknown"), cmp.Or(n.Cloud, "unknown"),
+		opts.network, opts.blockchain, opts.cloud)
 }
 
 // nodeCreator is who created a node, from v1's creator field.
@@ -648,7 +655,7 @@ func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, opts *no
 		found, err := a.nodesNamed(cmd, client, opts.project, opts.name)
 		looked = err == nil
 		if looked {
-			ids = idsOf(slices.DeleteFunc(found, func(n namedNode) bool { return !opts.asked(n) }))
+			ids = idsOf(slices.DeleteFunc(found, opts.differs))
 			if len(ids) > 0 {
 				return ids, true
 			}
