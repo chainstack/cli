@@ -528,6 +528,17 @@ func TestVersionAndCompletion(t *testing.T) {
 	assert.Equal(t, 1, h.run("completion", "powershell").code)
 }
 
+func TestCompletion_ARefusedArgumentIsNotRepeated(t *testing.T) {
+	h := newHarness(t, "")
+
+	for _, args := range [][]string{{"completion", "not.a.key"}, {"completion"}, {"completion", "bash", "not.a.key"}} {
+		res := h.run(args...)
+		require.Equal(t, 1, res.code, args)
+		assert.NotContains(t, res.out+res.err, "not.a.key", args)
+		assert.Contains(t, res.err, "takes one shell", args)
+	}
+}
+
 func TestStateChangingCommandsCheckFieldsFirst(t *testing.T) {
 	api := newFakeAPI(t, nil)
 	h := newHarness(t, api.URL)
