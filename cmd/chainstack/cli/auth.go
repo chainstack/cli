@@ -133,6 +133,7 @@ func (a *app) runLogin(cmd *cobra.Command, opts *loginOptions) error {
 	if err != nil {
 		return err
 	}
+	a.secrets.add(key)
 	if !plausibleKey(key) {
 		return badKey("the API key", "Copy the key from the Chainstack console again, then run `chainstack auth login` again.")
 	}

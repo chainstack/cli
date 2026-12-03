@@ -90,7 +90,11 @@ func Run(args []string, stdio IO) int {
 // the command then says what it knows — above all, whether a write it sent
 // may have been made — and the exit code is ExitInterrupted.
 func RunContext(ctx context.Context, args []string, stdio IO) int {
-	a := &app{io: stdio}
+	keys := &secrets{}
+	keys.add(stdio.Getenv(chainstack.EnvAPIKey))
+	stdio.Out = redactingWriter{w: stdio.Out, s: keys}
+	stdio.Err = redactingWriter{w: stdio.Err, s: keys}
+	a := &app{io: stdio, secrets: keys}
 	root := a.newRootCmd() //nolint:contextcheck // ctx reaches each command through ExecuteContextC, as cmd.Context()
 	root.SetArgs(args)
 	root.SetIn(stdio.In)
@@ -141,6 +145,7 @@ func NewRootCmd(stdio IO) *cobra.Command {
 // app holds one run's global flags and the Printer they configure.
 type app struct {
 	io          IO
+	secrets     *secrets // replaced by <redacted> in all output
 	out         *chainstack.Printer
 	outputFlag  string
 	jsonFlag    bool
@@ -301,6 +306,8 @@ func (a *app) currentContext() (*chainstack.Config, chainstack.Context, error) {
 		return nil, chainstack.Context{}, err
 	}
 	current, err := cfg.Context(a.contextFlag, a.io.Getenv)
+	a.secrets.add(current.APIKey)
+	a.secrets.add(current.IgnoredStoredKey)
 	return cfg, current, err
 }
 

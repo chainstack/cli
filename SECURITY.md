@@ -28,7 +28,10 @@ upgrade to the latest version to get them.
   naming the host, and one with plain `http://` to a machine other than localhost is
   refused before anything is sent, unless `CHAINSTACK_ALLOW_HTTP=1` is set. A redirect
   to another host is refused, and `--verbose` never shows headers.
-- Output shows only the key's public prefix, the part before the dot.
+- Output shows only the key's public prefix, the part before the dot. As a backstop,
+  everything written to stdout and stderr has the key in use, and its part after the
+  dot, replaced by `<redacted>`: a message the server sent back, a dry run's request
+  body with the key typed as a name, anything.
 
 ## Verifying a release
 

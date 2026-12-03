@@ -60,8 +60,10 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed
-  gives its line, never its content. A mistyped command name is still shown: it can't be an
-  API key, which always has a `.`.
+  gives its line, never its content. A mistyped command name, or a `--network` that matches
+  nothing, is still shown when it looks like one: it can't be an API key, which always has a
+  `.`. As a backstop, all output has the key in use, and its part after the dot, replaced
+  by `<redacted>`, whatever printed it: a message from the server, a dry run's request body.
 - Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
   are. An id with `/`, `..` or anything else that could change the request's path is
   refused with exit 1, and the error doesn't repeat it.

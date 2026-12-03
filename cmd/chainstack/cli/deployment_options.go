@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -100,12 +102,25 @@ func (a *app) warnNoSuchNetwork(network string, options []*chainstack.Object) {
 		}
 	}
 	if near := closeNames(network, names); len(near) > 0 {
-		a.printer().Warning("No deployment option is on a network named %q. Networks with close names: %s.",
-			network, strings.Join(near, ", "))
+		a.printer().Warning("No deployment option is on %s. Networks with close names: %s.",
+			namedNetwork(network), strings.Join(near, ", "))
 		return
 	}
-	a.printer().Warning("No deployment option is on a network named %q. "+
-		"Run `chainstack deployment-options list` for the networks the organization can deploy.", network)
+	a.printer().Warning("No deployment option is on %s. "+
+		"Run `chainstack deployment-options list` for the networks the organization can deploy.", namedNetwork(network))
+}
+
+// networkWord is what a network name looks like. Anything else, such as an
+// API key typed in the wrong place — a key always has a dot — isn't repeated.
+var networkWord = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+
+// namedNetwork is how a message names a network that was typed: quoted when
+// it looks like a network name, otherwise not shown.
+func namedNetwork(network string) string {
+	if networkWord.MatchString(network) {
+		return fmt.Sprintf("a network named %q", network)
+	}
+	return "the network given (not shown, in case it's a secret)"
 }
 
 func (a *app) runDeploymentOptionsList(cmd *cobra.Command, opts *deploymentOptionsListOptions) error {

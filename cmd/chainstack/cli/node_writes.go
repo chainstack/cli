@@ -489,7 +489,7 @@ func (a *app) networkOffered(cmd *cobra.Command, client *cloudapi.Client, curren
 		hint = "Networks with close names: " + strings.Join(near, ", ") + ". " + hint
 	}
 	return failed("offered", chainstack.Invalid(
-		fmt.Sprintf("deployment-options doesn't offer a network named %q to the organization", opts.network), hint)), nil
+		fmt.Sprintf("deployment-options doesn't offer %s to the organization", namedNetwork(opts.network)), hint)), nil
 }
 
 // namedNode is a node found by its name, with what it runs on: a create with
