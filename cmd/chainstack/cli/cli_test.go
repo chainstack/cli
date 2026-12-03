@@ -626,11 +626,35 @@ func TestKeyDestination_AnotherHTTPSHostIsNamedAndLocalhostIsExempt(t *testing.T
 	assert.Contains(t, res.err, `{"warning":{"message":"Sending the API key to api.example.test, not api.chainstack.com: CHAINSTACK_API_URL is set."}}`)
 	assert.Equal(t, []string{"api.example.test"}, hosts)
 
-	for _, local := range []string{"http://127.0.0.1:1", "http://localhost:1", "http://[::1]:1", "https://127.0.0.1:1"} {
+	for _, local := range []string{"http://127.0.0.1:1", "http://localhost:1", "http://[::1]:1", "https://127.0.0.1:1", "https://localhost:1"} {
 		h.env["CHAINSTACK_API_URL"] = local
 		res = h.run("auth", "status")
 		assert.Equal(t, 2, res.code, local)
 		assert.NotContains(t, res.err, "warning", local)
+	}
+}
+
+func TestKeyDestination_OnlyLocalhostAsGoSpellsItIsExempt(t *testing.T) {
+	// Go's proxy rules skip only the lower-case host localhost and loopback IPs;
+	// any other spelling can go through HTTP_PROXY, so it's another machine here.
+	var hosts []string
+	h := newHarness(t, "")
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+	h.transport = recordRequests{&hosts}
+
+	for _, other := range []string{"http://LOCALHOST:8080", "http://Localhost:8080", "http://localhost.:8080", "http://localhost.example.test"} {
+		h.env["CHAINSTACK_API_URL"] = other
+		res := h.run("auth", "status")
+		assert.Equal(t, 1, res.code, other)
+		assert.Contains(t, errorOf(t, res.err)["message"], "is plain http://", other)
+	}
+	assert.Empty(t, hosts, "the key went nowhere")
+
+	// The default host with its port, in any case, isn't another API URL
+	for _, def := range []string{"https://api.chainstack.com:443", "https://API.chainstack.com"} {
+		h.env["CHAINSTACK_API_URL"] = def
+		res := h.run("auth", "status")
+		assert.NotContains(t, res.err, "warning", def)
 	}
 }
 

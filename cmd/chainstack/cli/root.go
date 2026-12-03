@@ -384,15 +384,17 @@ const envAllowHTTP = "CHAINSTACK_ALLOW_HTTP"
 // can set one environment variable — a project's .envrc, a CI variable — can
 // point CHAINSTACK_API_URL elsewhere, so plain http:// to another machine is
 // refused unless CHAINSTACK_ALLOW_HTTP opts in, and any API URL but the
-// default one is named in a warning. This machine is exempt: local
-// development and test listeners run there.
+// default one is named in a warning. This machine is exempt — local
+// development and test listeners run there — as exactly Go's proxy rules
+// exempt it: the host localhost, in lower case, or a loopback IP. Any other
+// spelling, such as LOCALHOST or localhost., can go through HTTP_PROXY.
 func (a *app) checkKeyDestination(apiURL string) error {
 	u, err := url.Parse(apiURL)
 	if err != nil {
 		return checkAPIURL(apiURL)
 	}
 	host := u.Hostname()
-	if ip := net.ParseIP(host); strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback()) {
+	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && ip.IsLoopback()) {
 		return nil
 	}
 	if u.Scheme == "http" {
@@ -404,7 +406,9 @@ func (a *app) checkKeyDestination(apiURL string) error {
 		a.printer().Warning("Sending the API key over plain HTTP to %s (%s is set)", u.Host, envAllowHTTP)
 		return nil
 	}
-	if def, err := url.Parse(chainstack.DefaultAPIURL); err == nil && !strings.EqualFold(u.Host, def.Host) {
+	def, err := url.Parse(chainstack.DefaultAPIURL)
+	sameHost := err == nil && strings.EqualFold(host, def.Hostname()) && (u.Port() == "" || u.Port() == "443")
+	if !sameHost && def != nil {
 		a.printer().Warning("Sending the API key to %s, not %s: CHAINSTACK_API_URL is set.", u.Host, def.Host)
 	}
 	return nil
