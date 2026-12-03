@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,8 +81,10 @@ twice. It reads every node, so on a large organization it takes a while;
 --allow-duplicate skips it.
 
 --reuse-existing makes the name the node's identity: if the project already
-has exactly one node with that name, create returns it — with --wait, waits
-for it — and creates nothing. Running the same create again, after a failure or
+has exactly one node with that name, on the network asked for, create returns
+it — with --wait, waits for it — and creates nothing. One with the name on
+another network is refused as a duplicate, so a task never gets a node it
+didn't ask for. Running the same create again, after a failure or
 in a re-run CI job, is then safe. Give each task its own name. It doesn't cover
 two creates of the same name at the same moment: both can pass the check.
 
@@ -90,8 +93,8 @@ two creates of the same name at the same moment: both can pass the check.
 no answer within 2 minutes, a dropped connection, or a server error — create
 looks for the node in the project for up to 2 more minutes; with
 --allow-duplicate it doesn't. With --reuse-existing, a node it finds by that
-name is returned (exit 0). Otherwise it exits 2 with outcome "unknown", naming
-the node it found, to check before running create again. Ctrl-C exits 130,
+name on that network is returned (exit 0). Otherwise it exits 2 with outcome
+"unknown", naming the node it found, to check before running create again. Ctrl-C exits 130,
 with the same outcome. When the error says whether the node was made isn't
 known, wait a few minutes before checking: the API can take minutes to finish
 a create. --dry-run runs the checks and prints the request.`,
@@ -110,7 +113,7 @@ a create. --dry-run runs the checks and prints the request.`,
 	flags.BoolVar(&opts.allowDuplicate, "allow-duplicate", false,
 		"create it even if a node in the project has this name, skipping the check (default: refuse)")
 	flags.BoolVar(&opts.reuseExisting, "reuse-existing", false,
-		"if one node in the project already has this name, return it instead of creating one, so the same create can safely run again (default: refuse)")
+		"if one node in the project already has this name, on this network, return it instead of creating one, so the same create can safely run again (default: refuse)")
 	flags.BoolVar(&opts.wait, "wait", false, "wait until the node is running or has failed (default: return once the API accepts it)")
 	// The default is applied in runNodesCreate, so --help shows it once, as written here.
 	flags.DurationVar(&opts.timeout, "timeout", 0, "how long --wait waits (default: 10m)")
@@ -246,7 +249,7 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 		}
 		a.printer().Warning("The API didn't confirm the create. Looking for a node named %q in %s for up to %s.",
 			opts.name, opts.project, durationText(createSettleTimeout))
-		ids, looked := a.nodeAppeared(cmd, client, opts.project, opts.name)
+		ids, looked := a.nodeAppeared(cmd, client, opts)
 		found := ""
 		if len(ids) == 1 {
 			found = ids[0]
@@ -348,13 +351,25 @@ func (a *app) nodeCreateChecks(cmd *cobra.Command, client *cloudapi.Client, curr
 	case opts.allowDuplicate:
 		checks = append(checks, info("duplicate", "skipped: --allow-duplicate"))
 	case exists.err == nil:
-		before, err := a.nodesNamed(cmd, client, opts.project, opts.name)
+		named, err := a.nodesNamed(cmd, client, opts.project, opts.name)
 		if err != nil {
 			return nil, apiError(err, current)
 		}
+		before := idsOf(named)
 		switch {
 		case len(before) == 0:
 			checks = append(checks, passed("duplicate", fmt.Sprintf("no node in %s is named %q", opts.project, opts.name)))
+		case opts.reuseExisting && len(before) == 1 && opts.blockchain != "" && !opts.asked(named[0]):
+			// Returning it would hand back a node on another network as the one
+			// asked for: a mainnet endpoint for a testnet task.
+			checks = append(checks, failed("duplicate", &chainstack.Error{
+				Code: chainstack.CodeDuplicate,
+				Message: fmt.Sprintf("%s in %s is already named %q, but it %s; --reuse-existing returns only a node like the one asked for",
+					before[0], opts.project, opts.name, opts.unlike(named[0])),
+				Hint:       "Pick another name, or check that node with `chainstack nodes get " + shellQuote(before[0]) + "`.",
+				ResourceID: before[0],
+				Exit:       chainstack.ExitInvalid,
+			}))
 		case opts.reuseExisting && len(before) == 1:
 			opts.existing = before[0]
 			checks = append(checks, info("duplicate",
@@ -477,24 +492,80 @@ func (a *app) networkOffered(cmd *cobra.Command, client *cloudapi.Client, curren
 		fmt.Sprintf("deployment-options doesn't offer a network named %q to the organization", opts.network), hint)), nil
 }
 
-// nodesNamed returns the ids of the nodes in a project named exactly name; the
-// project id matches in any case, as the API takes it. The node list takes no
-// filters, so it reads every node.
-func (a *app) nodesNamed(cmd *cobra.Command, client *cloudapi.Client, project, name string) ([]string, error) {
+// namedNode is a node found by its name, with what it runs on: a create with
+// --reuse-existing returns it only if that's what the create asks for.
+type namedNode struct{ ID, Network, Blockchain, Cloud string }
+
+// nodesNamed returns the nodes in a project named exactly name; the project id
+// matches in any case, as the API takes it. The node list takes no filters, so
+// it reads every node.
+func (a *app) nodesNamed(cmd *cobra.Command, client *cloudapi.Client, project, name string) ([]namedNode, error) {
 	ctx, done := a.listProgress(cmd.Context(), "nodes")
 	list, err := client.ListNodesRaw(ctx)
 	done()
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
+	var found []namedNode
 	for _, raw := range list.Items {
 		var n struct{ ID, Name, Project string }
-		if json.Unmarshal(raw, &n) == nil && n.ID != "" && strings.EqualFold(n.Project, project) && n.Name == name {
-			ids = append(ids, n.ID)
+		if json.Unmarshal(raw, &n) != nil || n.ID == "" || !strings.EqualFold(n.Project, project) || n.Name != name {
+			continue
 		}
+		found = append(found, namedNode{
+			ID:         n.ID,
+			Network:    stringField(raw, "network"),
+			Blockchain: stringField(raw, "blockchain"),
+			Cloud:      stringField(raw, "cloud"),
+		})
 	}
-	return ids, nil
+	return found, nil
+}
+
+// stringField is a row's string field, or "" when it's missing or not a
+// string: read apart from the name, so a field of an unexpected shape can't
+// hide a node from the duplicate check.
+func stringField(raw json.RawMessage, key string) string {
+	var row map[string]any
+	if json.Unmarshal(raw, &row) != nil {
+		return ""
+	}
+	if s, ok := row[key].(string); ok {
+		return s
+	}
+	return ""
+}
+
+// idsOf is the nodes' ids, in order.
+func idsOf(nodes []namedNode) []string {
+	ids := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		ids = append(ids, n.ID)
+	}
+	return ids
+}
+
+// asked reports whether n runs on the deployment option the create asks for:
+// the same blockchain and cloud, so the same network and kind of node. A node
+// listed without them is compared by network; one without that either can't
+// be told apart, so it counts.
+func (opts *nodesCreateOptions) asked(n namedNode) bool {
+	switch {
+	case n.Blockchain != "" || n.Cloud != "":
+		return strings.EqualFold(n.Blockchain, opts.blockchain) && strings.EqualFold(n.Cloud, opts.cloud)
+	case n.Network != "":
+		return strings.EqualFold(n.Network, opts.network)
+	}
+	return true
+}
+
+// unlike says how n differs from the node the create asks for.
+func (opts *nodesCreateOptions) unlike(n namedNode) string {
+	if !strings.EqualFold(n.Network, opts.network) {
+		return fmt.Sprintf("runs on %s, not %s", cmp.Or(n.Network, "another network"), opts.network)
+	}
+	return fmt.Sprintf("runs on %s as blockchain %s on cloud %s, not as %s's Global Node, %s on %s",
+		n.Network, cmp.Or(n.Blockchain, "unknown"), cmp.Or(n.Cloud, "unknown"), opts.network, opts.blockchain, opts.cloud)
 }
 
 // nodeCreator is who created a node, from v1's creator field.
@@ -563,20 +634,21 @@ func (a *app) creatorCheck(id string, creator nodeCreator, opts *nodesDeleteOpti
 }
 
 // nodeAppeared is the id of the node an unconfirmed create may have made:
-// the one node in the project named name, since the duplicate check found
-// none before the create. The API can hold a create behind the
-// organization's other creates, so it looks again every createSettleInterval
-// for createSettleTimeout. It returns the ids of the nodes with the name as
+// the one node in the project with its name, on the network it asked for,
+// since the duplicate check found none before the create. A node with the
+// name on another network isn't what the create sent, so it isn't counted.
+// The API can hold a create behind the organization's other creates, so it
+// looks again every createSettleInterval for createSettleTimeout. It returns the ids of the nodes with the name as
 // soon as a look finds any — one is the node, several can't be told apart —
 // and whether the last look worked: an empty look followed by failed ones says
 // nothing about a node that appeared in between.
-func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, project, name string) (ids []string, looked bool) {
+func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, opts *nodesCreateOptions) (ids []string, looked bool) {
 	deadline := time.Now().Add(createSettleTimeout)
 	for {
-		found, err := a.nodesNamed(cmd, client, project, name)
+		found, err := a.nodesNamed(cmd, client, opts.project, opts.name)
 		looked = err == nil
 		if looked {
-			ids = found
+			ids = idsOf(slices.DeleteFunc(found, func(n namedNode) bool { return !opts.asked(n) }))
 			if len(ids) > 0 {
 				return ids, true
 			}
@@ -777,7 +849,7 @@ func (a *app) nodeRenameChecks(cmd *cobra.Command, client *cloudapi.Client, curr
 	if err != nil {
 		return nil, apiError(err, current)
 	}
-	others := slices.DeleteFunc(named, func(other string) bool { return strings.EqualFold(other, id) })
+	others := slices.DeleteFunc(idsOf(named), func(other string) bool { return strings.EqualFold(other, id) })
 	if len(others) == 0 {
 		return append(checks, passed("duplicate", fmt.Sprintf("no other node in %s is named %q", project, opts.name))), nil
 	}

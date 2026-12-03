@@ -19,7 +19,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   that no longer works doesn't block signing in.
 - `nodes list`, `get`, `create`, `update` and `delete`. `create --network ethereum-mainnet`
   makes a Global Node; `--wait` waits until it's running; `--reuse-existing` makes running
-  the same create again safe. Deleting a node created in the console, rather than with an
+  the same create again safe. It returns an existing node only if it runs on the network
+  asked for, as the same kind of node; one with the name on another network is refused as
+  a duplicate, in the dry run too. Deleting a node created in the console, rather than with an
   API key, needs `--allow-console-created` outside a terminal.
 - `projects list`, `get`, `create`, `update` and `delete`.
 - A node or project create the API didn't confirm — no answer within 2 minutes, a dropped

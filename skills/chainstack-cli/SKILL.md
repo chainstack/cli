@@ -65,7 +65,8 @@ with the close names when it matches nothing.
 - A name already in use is refused with code `duplicate`, and so is an access rule's value
   the node already has. Give what you create a name unique to the task, and pass
   `--reuse-existing` to a create: running it again returns the existing one instead of a
-  second, which for a node is billed. It doesn't cover two creates of one name at once:
+  second, which for a node is billed. A node with the name on another network is refused
+  with `duplicate`, never returned: pick another name. It doesn't cover two creates of one name at once:
   both can go through, so run them one at a time. Pass `--allow-duplicate` only when the
   user asked for a second one.
 - A create whose error has `"outcome": "unknown"` may have happened. Do what its `hint`

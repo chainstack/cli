@@ -11,13 +11,74 @@ import (
 // appendNode puts a node in the fake, as a create the client never heard
 // back from would; the caller holds api.mu.
 func (api *nodeWritesAPI) appendNode(name string) {
+	api.appendNodeOn(name, "ethereum-sepolia-testnet", "BC-1", "CC-0016")
+}
+
+// appendNodeOn puts a node on a network, blockchain and cloud in the fake; the
+// caller holds api.mu.
+func (api *nodeWritesAPI) appendNodeOn(name, network, blockchain, cloud string) {
 	api.nodes = append(api.nodes, map[string]any{
-		"id": fmt.Sprintf("ND-%d", api.nextID), "name": name, "network": "ethereum-sepolia-testnet",
-		"protocol": "ethereum", "project": "PR-1", "cloud": "CC-0016", "region": "global1",
-		"provider": "chainstack_global", "status": "running", "blockchain": "BC-1",
+		"id": fmt.Sprintf("ND-%d", api.nextID), "name": name, "network": network,
+		"protocol": "ethereum", "project": "PR-1", "cloud": cloud, "region": "global1",
+		"provider": "chainstack_global", "status": "running", "blockchain": blockchain,
 		"details": map[string]any{"https_endpoint": fmt.Sprintf("https://nd-%d.p2pify.com/%s", api.nextID, writeKey)},
 	})
 	api.nextID++
+}
+
+func TestNodesCreate_ReuseExistingReturnsOnlyANodeOnTheNetworkAskedFor(t *testing.T) {
+	for _, tc := range []struct {
+		name, network, blockchain, cloud, unlike string
+	}{
+		{
+			name: "another network", network: "linea-mainnet", blockchain: "BC-2", cloud: "CC-0017",
+			unlike: "runs on linea-mainnet, not ethereum-sepolia-testnet",
+		},
+		{
+			name: "the same network, another kind of node", network: "ethereum-sepolia-testnet", blockchain: "BC-9", cloud: "CC-0099",
+			unlike: "runs on ethereum-sepolia-testnet as blockchain BC-9 on cloud CC-0099, not as ethereum-sepolia-testnet's Global Node, BC-1 on CC-0016",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := newNodeWritesAPI(t)
+			api.set(func(api *nodeWritesAPI) { api.appendNodeOn("eth-ci", tc.network, tc.blockchain, tc.cloud) })
+			h := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI})
+			message := `ND-1 in PR-1 is already named "eth-ci", but it ` + tc.unlike +
+				"; --reuse-existing returns only a node like the one asked for"
+
+			res := h.run(create("--reuse-existing")...)
+			require.Equal(t, 1, res.code, res.err)
+			errObj := errorOf(t, res.err)
+			assert.Equal(t, "duplicate", errObj["code"])
+			assert.Equal(t, message, errObj["message"])
+			assert.Equal(t, "ND-1", errObj["resource_id"])
+			assert.Equal(t, "Pick another name, or check that node with `chainstack nodes get ND-1`.", errObj["hint"])
+			assert.Empty(t, res.out, "the other node isn't returned")
+			assert.Empty(t, api.writes(), "nothing sent")
+
+			// The dry run shows the same refusal
+			res = h.run(create("--reuse-existing", "--dry-run")...)
+			assert.Equal(t, 1, res.code, res.err)
+			assert.Contains(t, res.out, `{"name":"duplicate","result":"fail","detail":`)
+			assert.Contains(t, res.out, tc.unlike)
+			assert.Empty(t, api.writes())
+		})
+	}
+
+	t.Run("a node with the name on another network appears after an unconfirmed create: it isn't returned", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.failWrite = failDropThenAppear; api.appearElsewhere = true })
+
+		res := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI}).run(create("--reuse-existing")...)
+
+		assert.NotEqual(t, 0, res.code, res.err)
+		assert.Empty(t, res.out, "the other node isn't returned")
+		assert.NotContains(t, res.err, "returning it (--reuse-existing)")
+		assert.Contains(t, res.err, "probably wasn't made", "the search ran its course and found no node on the network asked for")
+		api.set(func(api *nodeWritesAPI) {
+			assert.Equal(t, "linea-mainnet", api.nodes[0]["network"], "the node that appeared was on another network")
+		})
+	})
 }
 
 func TestNodesCreate_ReuseExisting(t *testing.T) {

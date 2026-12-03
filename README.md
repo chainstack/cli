@@ -81,7 +81,8 @@ Every command has `--help`, with its fields, flags and examples.
 - **Retries:** a create refuses a name already in use — a node's in its project, a
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same
-  create again — after a timeout, or in a re-run CI job — is safe. Give each task its
+  create again — after a timeout, or in a re-run CI job — is safe. A node is returned
+  only if it's on the network asked for; one with the name on another network is refused. Give each task its
   own name; `--allow-duplicate` makes a second one anyway. When an error with outcome
   `unknown` says to wait, wait a few minutes before checking: the API can take minutes
   to finish a create.
