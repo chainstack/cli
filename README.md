@@ -64,7 +64,9 @@ Every command has `--help`, with its fields, flags and examples.
   `-o json|yaml|table|markdown` picks one; `--json` is short for `-o json`, and gets JSON
   even in a terminal; `--fields id,name` keeps only those fields. In `-o markdown`, values
   are escaped, so a name can't become an image, HTML or a link with hidden text where
-  the table renders; a bare URL still shows as a link to the address it spells.
+  the table renders. A bare URL still shows as a link, and a renderer that turns URLs
+  into links can percent-decode its label, so judge a URL in a value by its target, never
+  by how its label reads.
 - **Errors:** with JSON or YAML output, stderr is JSON lines: `{"warning"}`, `{"error"}`
   and, with `--verbose`, `{"request"}` objects. An error never repeats what was typed, in
   case it's an API key in the wrong place: it names the flag, never its value. As a

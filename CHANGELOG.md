@@ -41,8 +41,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
   `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
   `-o markdown`, values are escaped, so what someone typed can't become an image, HTML or a
-  link with hidden text where the table renders; a bare URL still shows as a link to the
-  address it spells.
+  link with hidden text where the table renders. A bare URL still shows as a link, and a
+  renderer that turns URLs into links can percent-decode its label, so a URL in a value is
+  judged by its target, never by how its label reads.
 - Errors as one JSON line on stderr with JSON output, each with a code and a hint; exit
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
