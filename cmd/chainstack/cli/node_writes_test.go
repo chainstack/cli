@@ -48,8 +48,10 @@ type nodeWritesAPI struct {
 	appearElsewhere bool
 	// appearUnknown makes it one the list gives no network, blockchain or cloud for
 	appearUnknown bool
-	listsFail     bool // once a write is sent, node lists answer 503
-	wrote         bool
+	// appearWithUnknown makes a matching node appear next to such a one
+	appearWithUnknown bool
+	listsFail         bool // once a write is sent, node lists answer 503
+	wrote             bool
 }
 
 func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
@@ -114,6 +116,9 @@ func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
 				case api.appearElsewhere:
 					api.appendNodeOn("eth-ci", "linea-mainnet", "BC-2", "CC-0017")
 				case api.appearUnknown:
+					api.appendNodeOn("eth-ci", "", "", "")
+				case api.appearWithUnknown:
+					api.appendNode("eth-ci")
 					api.appendNodeOn("eth-ci", "", "", "")
 				default:
 					api.appendNode("eth-ci")

@@ -95,9 +95,23 @@ func TestNodesCreate_ReuseExistingReturnsOnlyANodeOnTheNetworkAskedFor(t *testin
 
 		res := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI}).run(create("--reuse-existing")...)
 
-		assert.NotEqual(t, 0, res.code, res.err)
+		assert.Equal(t, 2, res.code, res.err)
 		assert.Empty(t, res.out, "a node the preflight would refuse isn't returned either")
-		assert.NotContains(t, res.err, "returning it (--reuse-existing)")
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "ND-1", errObj["resource_id"], "named, to check")
+		assert.Contains(t, errObj["message"], `a node named "eth-ci" appeared in the project after it: ND-1, but the node list doesn't say what it runs on`)
+		assert.Equal(t, "Run `chainstack nodes get ND-1` to check it. Don't run create again.", errObj["hint"])
+	})
+
+	t.Run("a match and a node the list gives nothing to compare by appear: they can't be told apart", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.failWrite = failDropThenAppear; api.appearWithUnknown = true })
+
+		res := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI}).run(create("--reuse-existing")...)
+
+		assert.Equal(t, 2, res.code, res.err)
+		assert.Empty(t, res.out, "neither is returned")
+		assert.Contains(t, errorOf(t, res.err)["message"], `2 nodes named "eth-ci" appeared in the project after it: ND-1, ND-2, so which is this one isn't known`)
 	})
 
 	t.Run("a node with the name on another network appears after an unconfirmed create: it isn't returned", func(t *testing.T) {

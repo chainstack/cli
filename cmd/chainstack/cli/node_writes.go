@@ -252,15 +252,23 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 		}
 		a.printer().Warning("The API didn't confirm the create. Looking for a node named %q in %s for up to %s.",
 			opts.name, opts.project, durationText(createSettleTimeout))
-		ids, looked := a.nodeAppeared(cmd, client, opts)
-		found := ""
-		if len(ids) == 1 {
-			found = ids[0]
+		appeared, looked := a.nodeAppeared(cmd, client, opts)
+		ids := idsOf(appeared)
+		found, checkable := "", false
+		if len(appeared) == 1 {
+			found, checkable = appeared[0].ID, appeared[0].known()
 		}
 		switch {
 		case cmd.Context().Err() != nil:
 			// Ctrl-C ended the search early, so it says nothing about the node.
 			return interruptedSearch(e, err, "node", check, ids)
+		case found != "" && !checkable:
+			// It may be the node, but nothing shows it runs on what was asked
+			// for, so it's never returned, as the duplicate check refuses it.
+			e.ResourceID = found
+			e.Message += fmt.Sprintf("; a node named %q appeared in the project after it: %s, but the node list doesn't say what it runs on",
+				opts.name, found)
+			e.Hint = "Run `chainstack nodes get " + shellQuote(found) + "` to check it. Don't run create again."
 		case found != "" && opts.reuseExisting:
 			// The caller made the name the node's identity, so the node with
 			// that name is the one asked for, whoever's create made it.
@@ -643,30 +651,31 @@ func (a *app) creatorCheck(id string, creator nodeCreator, opts *nodesDeleteOpti
 	})
 }
 
-// nodeAppeared is the id of the node an unconfirmed create may have made:
-// the one node in the project with its name, on the network it asked for,
+// nodeAppeared finds the node an unconfirmed create may have made: the one
+// node in the project with its name, on the network it asked for,
 // since the duplicate check found none before the create. A node with the
-// name on another network isn't what the create sent, and one the list gives
-// nothing to compare by can't be told to be, so neither is counted — as the
-// duplicate check refuses both for --reuse-existing.
+// name on another network isn't what the create sent, so it isn't counted. One
+// the list gives nothing to compare by is: it could be the node, so next to a
+// match the two can't be told apart, as the duplicate check would refuse them.
 // The API can hold a create behind the organization's other creates, so it
-// looks again every createSettleInterval for createSettleTimeout. It returns the ids of the nodes with the name as
-// soon as a look finds any — one is the node, several can't be told apart —
+// looks again every createSettleInterval for createSettleTimeout. It returns
+// the nodes it counts as soon as a look finds any — one is the node, several
+// can't be told apart —
 // and whether the last look worked: an empty look followed by failed ones says
 // nothing about a node that appeared in between.
-func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, opts *nodesCreateOptions) (ids []string, looked bool) {
+func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, opts *nodesCreateOptions) (appeared []namedNode, looked bool) {
 	deadline := time.Now().Add(createSettleTimeout)
 	for {
 		found, err := a.nodesNamed(cmd, client, opts.project, opts.name)
 		looked = err == nil
 		if looked {
-			ids = idsOf(slices.DeleteFunc(found, func(n namedNode) bool { return opts.differs(n) || !n.known() }))
-			if len(ids) > 0 {
-				return ids, true
+			appeared = slices.DeleteFunc(found, opts.differs)
+			if len(appeared) > 0 {
+				return appeared, true
 			}
 		}
 		if !time.Now().Before(deadline) || sleepCtx(cmd.Context(), createSettleInterval) != nil {
-			return ids, looked
+			return appeared, looked
 		}
 	}
 }
