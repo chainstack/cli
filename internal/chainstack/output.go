@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -412,8 +413,14 @@ func markdownRows(rows []Row) string {
 // terminal first, then escaped, so a value can't end its cell and fake a
 // column, or turn into a link, an image or HTML.
 func markdownCell(s string) string {
-	return markdownEscaper.Replace(terminalSafe(s))
+	return charRef.ReplaceAllString(markdownEscaper.Replace(terminalSafe(s)), `\$0`)
 }
+
+// charRef is a character reference markdown decodes, such as &#x202E;,
+// &#8238; or &lt;. It's escaped, so it stays text: decoded, &#x202E; would be
+// the right-to-left override terminalSafe escapes when it's raw. An & that
+// starts no reference, as in a URL's ?a=1&b=2, stays as it is.
+var charRef = regexp.MustCompile(`&(#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
 
 // markdownEscaper backslash-escapes what markdown would act on in a cell:
 // a pipe that ends the cell, the brackets of a link or an image, < and > of

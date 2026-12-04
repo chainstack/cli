@@ -387,6 +387,17 @@ func TestMarkdown_NamesStayText(t *testing.T) {
 	assert.Contains(t, out.String(), "| name | "+want+" |", "a get's row")
 	assert.NotRegexp(t, `(^|[^\\])\]\(|!\[|(^|[^\\])<img`, out.String(), "no link, image or tag left unescaped")
 
+	// A character reference stays text: rendered, &#x202E; would be the
+	// right-to-left override that terminalSafe escapes when it's raw.
+	for _, ref := range []string{"&#x202E;", "&#8238;", "&rlo;", "&lt;img&gt;"} {
+		name, err := json.Marshal("a" + ref + "b")
+		require.NoError(t, err)
+		obj := objects(t, `{"id":"PR-3","name":`+string(name)+`,"created_at":"2026-10-01T09:30:00Z"}`)[0]
+		p, out, _ = printTo(chainstack.FormatMarkdown)
+		require.NoError(t, p.Resource(obj, chainstack.RowsFor(obj, testColumns)))
+		assert.Contains(t, out.String(), "| name | a"+strings.ReplaceAll(ref, "&", `\&`)+"b |", ref)
+	}
+
 	p, out, _ = printTo(chainstack.FormatMarkdown)
 	plain := objects(t, `{"id":"PR-2","name":"Prod (EU) — v2.1!","created_at":"2026-10-01T09:30:00Z"}`)[0]
 	require.NoError(t, p.Resource(plain, chainstack.RowsFor(plain, testColumns)))
