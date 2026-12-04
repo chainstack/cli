@@ -643,7 +643,9 @@ func (a *app) creatorCheck(id string, creator nodeCreator, opts *nodesDeleteOpti
 // nodeAppeared is the id of the node an unconfirmed create may have made:
 // the one node in the project with its name, on the network it asked for,
 // since the duplicate check found none before the create. A node with the
-// name on another network isn't what the create sent, so it isn't counted.
+// name on another network isn't what the create sent, and one the list gives
+// nothing to compare by can't be told to be, so neither is counted — as the
+// duplicate check refuses both for --reuse-existing.
 // The API can hold a create behind the organization's other creates, so it
 // looks again every createSettleInterval for createSettleTimeout. It returns the ids of the nodes with the name as
 // soon as a look finds any — one is the node, several can't be told apart —
@@ -655,7 +657,7 @@ func (a *app) nodeAppeared(cmd *cobra.Command, client *cloudapi.Client, opts *no
 		found, err := a.nodesNamed(cmd, client, opts.project, opts.name)
 		looked = err == nil
 		if looked {
-			ids = idsOf(slices.DeleteFunc(found, opts.differs))
+			ids = idsOf(slices.DeleteFunc(found, func(n namedNode) bool { return opts.differs(n) || !n.known() }))
 			if len(ids) > 0 {
 				return ids, true
 			}

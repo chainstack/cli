@@ -46,8 +46,10 @@ type nodeWritesAPI struct {
 	appearIn   int               // after failDropThenAppear, the node list that shows the node: 2 is the second
 	// appearElsewhere makes the node that appears one with the name on another network
 	appearElsewhere bool
-	listsFail       bool // once a write is sent, node lists answer 503
-	wrote           bool
+	// appearUnknown makes it one the list gives no network, blockchain or cloud for
+	appearUnknown bool
+	listsFail     bool // once a write is sent, node lists answer 503
+	wrote         bool
 }
 
 func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
@@ -107,9 +109,13 @@ func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
 		case r.Method == http.MethodGet && path == nodesPath:
 			if api.appearIn > 0 {
 				api.appearIn--
-				if api.appearIn == 0 && api.appearElsewhere {
+				switch {
+				case api.appearIn != 0:
+				case api.appearElsewhere:
 					api.appendNodeOn("eth-ci", "linea-mainnet", "BC-2", "CC-0017")
-				} else if api.appearIn == 0 {
+				case api.appearUnknown:
+					api.appendNodeOn("eth-ci", "", "", "")
+				default:
 					api.appendNode("eth-ci")
 				}
 			}

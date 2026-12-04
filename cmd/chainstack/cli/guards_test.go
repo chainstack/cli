@@ -89,6 +89,17 @@ func TestNodesCreate_ReuseExistingReturnsOnlyANodeOnTheNetworkAskedFor(t *testin
 		assert.Empty(t, api.writes())
 	})
 
+	t.Run("a node the list gives nothing to compare by appears after an unconfirmed create: it isn't returned", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.failWrite = failDropThenAppear; api.appearUnknown = true })
+
+		res := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI}).run(create("--reuse-existing")...)
+
+		assert.NotEqual(t, 0, res.code, res.err)
+		assert.Empty(t, res.out, "a node the preflight would refuse isn't returned either")
+		assert.NotContains(t, res.err, "returning it (--reuse-existing)")
+	})
+
 	t.Run("a node with the name on another network appears after an unconfirmed create: it isn't returned", func(t *testing.T) {
 		api := newNodeWritesAPI(t)
 		api.set(func(api *nodeWritesAPI) { api.failWrite = failDropThenAppear; api.appearElsewhere = true })
