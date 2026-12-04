@@ -28,7 +28,7 @@ func TestRedaction_TheKeyIsReplacedInEveryOutput(t *testing.T) {
 			res := h.run(append(args, "-o", format)...)
 			require.Equal(t, 0, res.code, "%v %s: %s", args, format, res.err)
 			assert.False(t, keyShown(res.out+res.err), "%v %s: %s", args, format, res.out)
-			assert.Contains(t, res.out, "<redacted>", "%v %s", args, format)
+			assert.Contains(t, res.out, "(redacted)", "%v %s", args, format)
 		}
 	}
 }
@@ -45,7 +45,7 @@ func TestRedaction_AnErrorFromTheServerThatRepeatsTheKey(t *testing.T) {
 		res := h.run("projects", "list", "-o", format, "--verbose")
 		assert.Equal(t, 1, res.code, res.err)
 		assert.False(t, keyShown(res.out+res.err), "%s: %s", format, res.err)
-		assert.Contains(t, res.err, "bad Authorization header: Bearer <redacted>", format)
+		assert.Contains(t, res.err, "bad Authorization header: Bearer (redacted)", format)
 	}
 }
 

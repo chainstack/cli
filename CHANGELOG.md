@@ -40,8 +40,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   about what a change opens or closes.
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
   `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
-  `-o markdown`, values are escaped, so a name stays text where the table renders: no
-  link, image or HTML from what someone typed.
+  `-o markdown`, values are escaped, so what someone typed can't become an image, HTML or a
+  link with hidden text where the table renders; a bare URL still shows as a link to the
+  address it spells.
 - Errors as one JSON line on stderr with JSON output, each with a code and a hint; exit
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
@@ -63,7 +64,7 @@ The first release of chainstack, the command-line interface for the Chainstack P
   gives its line, never its content. A mistyped command name, or a `--network` that matches
   nothing, is still shown when it looks like one: it can't be an API key, which always has a
   `.`. As a backstop, all output has the key in use, and its part after the dot, replaced
-  by `<redacted>`, whatever printed it: a message from the server, a dry run's request body.
+  by `(redacted)`, whatever printed it: a message from the server, a dry run's request body.
 - Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
   are. An id with `/`, `..` or anything else that could change the request's path is
   refused with exit 1, and the error doesn't repeat it.

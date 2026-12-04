@@ -20,7 +20,7 @@ func TestSecrets_TheWholeKeyThenItsPart(t *testing.T) {
 	n, err := w.Write([]byte(in))
 	require.NoError(t, err)
 	assert.Equal(t, len(in), n, "the caller's length, not the redacted one")
-	assert.Equal(t, "key <redacted>, part <redacted>, prefix prefix01, short.abc and abc", out.String())
+	assert.Equal(t, "key (redacted), part (redacted), prefix prefix01, short.abc and abc", out.String())
 }
 
 func TestSecrets_OnlyKeyShapedValuesAndCutKeys(t *testing.T) {
@@ -33,9 +33,9 @@ func TestSecrets_OnlyKeyShapedValuesAndCutKeys(t *testing.T) {
 
 	s.add("prefix01.0123456789abcdef")
 	for in, want := range map[string]string{
-		"Response body: bad header prefix01.0123456789ab…": "Response body: bad header prefix01.<redacted>",
+		"Response body: bad header prefix01.0123456789ab…": "Response body: bad header prefix01.(redacted)",
 		"key prefix01…":            "key prefix01…", // the public prefix stays
-		"cut early prefix01.0123…": "cut early prefix01.<redacted>",
+		"cut early prefix01.0123…": "cut early prefix01.(redacted)",
 		"cut at prefix01.012…":     "cut at prefix01.012…", // too little of it to tell
 	} {
 		assert.Equal(t, want, string(s.redact([]byte(in))), in)

@@ -63,11 +63,12 @@ Every command has `--help`, with its fields, flags and examples.
 - **Output:** a table in a terminal, for people; JSON otherwise, for scripts and agents.
   `-o json|yaml|table|markdown` picks one; `--json` is short for `-o json`, and gets JSON
   even in a terminal; `--fields id,name` keeps only those fields. In `-o markdown`, values
-  are escaped, so a name stays text where the table renders: no link, image or HTML.
+  are escaped, so a name can't become an image, HTML or a link with hidden text where
+  the table renders; a bare URL still shows as a link to the address it spells.
 - **Errors:** with JSON or YAML output, stderr is JSON lines: `{"warning"}`, `{"error"}`
   and, with `--verbose`, `{"request"}` objects. An error never repeats what was typed, in
   case it's an API key in the wrong place: it names the flag, never its value. As a
-  backstop, all output has the API key in use replaced by `<redacted>`. A response over
+  backstop, all output has the API key in use replaced by `(redacted)`. A response over
   64 MiB isn't read: it's `response_too_large`, exit 2.
 - **Ids:** pass them as chainstack prints them. An id has only letters, digits and `-`;
   anything else is refused with exit 1 before any request.

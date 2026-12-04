@@ -145,7 +145,7 @@ func NewRootCmd(stdio IO) *cobra.Command {
 // app holds one run's global flags and the Printer they configure.
 type app struct {
 	io          IO
-	secrets     *secrets // replaced by <redacted> in all output
+	secrets     *secrets // replaced by (redacted) in all output
 	out         *chainstack.Printer
 	outputFlag  string
 	jsonFlag    bool

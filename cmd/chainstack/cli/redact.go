@@ -9,8 +9,10 @@ import (
 	"sync"
 )
 
-// redacted replaces a secret in output.
-const redacted = "<redacted>"
+// redacted replaces a secret in output. It's added after formatting, so it
+// has nothing a format acts on: no < and >, which markdown renderers drop as a
+// tag, and no [ ], which YAML reads as a list.
+const redacted = "(redacted)"
 
 // minSecretPart is the shortest part of a key after its dot that's redacted on
 // its own: shorter, and it could match ordinary text.

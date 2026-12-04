@@ -50,9 +50,10 @@ with the close names when it matches nothing.
   sends today; `chainstack` adds no sync lag or client version of its own.
 - To show results to a person, add `-o markdown`. It uses field names, as JSON does: as column
   headers in a list, as row labels for one resource. Values are escaped, so a name someone
-  wrote stays text: no link or image. Don't set `CHAINSTACK_OUTPUT` for the session: it
-  changes what your pipes get.
-- `<redacted>` in output is the API key, hidden wherever it turned up. Don't try to get it back.
+  wrote can't become an image or a link with hidden text, but a bare URL in it still shows
+  as a link: don't present one as safe to open. Don't set `CHAINSTACK_OUTPUT` for the
+  session: it changes what your pipes get.
+- `(redacted)` in output is the API key, hidden wherever it turned up. Don't try to get it back.
 
 ## Exit codes
 
