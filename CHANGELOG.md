@@ -52,6 +52,11 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - Creates and renames refuse a name already in use — a node's in its project, a project's,
   an access rule's value on its node. `--reuse-existing` returns the existing one from a
   create; `--allow-duplicate` goes ahead anyway.
+- A node's or project's name is checked before any request, `--dry-run` included: at most
+  255 characters, as the API takes, and at least one visible character. A name of only
+  spaces, zero-width characters, Hangul fillers or blank Braille is refused.
+- `completion` takes one of bash, zsh or fish, and its refusal of anything else doesn't
+  repeat what was typed.
 - A response from the API is read up to 64 MiB, counted decompressed; past that, reading
   stops with `response_too_large` (exit 2), so a broken server or proxy can't exhaust
   memory.

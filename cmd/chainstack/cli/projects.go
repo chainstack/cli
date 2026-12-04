@@ -255,6 +255,9 @@ func (a *app) runProjectsCreate(cmd *cobra.Command, opts *projectsCreateOptions)
 	if opts.name == "" {
 		return chainstack.Invalid("--name is required", "Pass --name with the project's name.")
 	}
+	if err := checkName("project", opts.name); err != nil {
+		return err
+	}
 	if err := a.checkWriteFields(projectFields...); err != nil {
 		return err
 	}
@@ -382,6 +385,9 @@ func (a *app) runProjectsUpdate(cmd *cobra.Command, id string, opts *projectsUpd
 		opts.name = strings.TrimSpace(opts.name) // as the API stores it
 		if opts.name == "" {
 			return chainstack.Invalid("--name can't be empty", "Pass the new name, or leave --name out.")
+		}
+		if err := checkName("project", opts.name); err != nil {
+			return err
 		}
 		body.Name = &opts.name
 	}

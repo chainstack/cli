@@ -198,6 +198,9 @@ func (a *app) runNodesCreate(cmd *cobra.Command, opts *nodesCreateOptions) error
 	if err := checkCreateFlags(opts); err != nil {
 		return err
 	}
+	if err := checkName("node", opts.name); err != nil {
+		return err
+	}
 	if !cmd.Flags().Changed("timeout") {
 		opts.timeout = defaultWaitTimeout
 	}
@@ -736,6 +739,9 @@ func (a *app) runNodesUpdate(cmd *cobra.Command, id string, opts *nodesUpdateOpt
 	opts.name = strings.TrimSpace(opts.name) // as the API stores it
 	if opts.name == "" {
 		return chainstack.Invalid("--name is required", "Pass the node's new name.")
+	}
+	if err := checkName("node", opts.name); err != nil {
+		return err
 	}
 	if err := a.checkWriteFields(slices.Concat(chainstack.NodeFields(), nodeDetailsFields)...); err != nil {
 		return err
