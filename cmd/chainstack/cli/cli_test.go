@@ -620,6 +620,14 @@ func TestKeyDestination_PlainHTTPToAnotherMachineIsRefused(t *testing.T) {
 	}
 	assert.Empty(t, hosts, "the key went nowhere")
 
+	// auth login --no-verify sends nothing, so it stores the key; commands that send it are refused
+	h.stdin = goodKey + "\n"
+	res := h.run("auth", "login", "--api-key-stdin", "--no-verify")
+	require.Equal(t, 0, res.code, res.err)
+	assert.Empty(t, hosts, "nothing sent")
+	assert.Equal(t, 1, h.run("nodes", "list").code)
+	assert.Empty(t, hosts)
+
 	// An opt-in value other than on doesn't count
 	h.env["CHAINSTACK_ALLOW_HTTP"] = "maybe"
 	assert.Equal(t, 1, h.run("auth", "status").code)

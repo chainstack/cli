@@ -567,9 +567,10 @@ func (opts *nodesCreateOptions) differs(n namedNode) bool {
 		(n.Network != "" && !strings.EqualFold(n.Network, opts.network))
 }
 
-// known reports whether the node list gives anything to compare n by.
+// known reports whether the node list says what network n runs on: its
+// network or its blockchain. A cloud alone doesn't say.
 func (n namedNode) known() bool {
-	return n.Blockchain != "" || n.Cloud != "" || n.Network != ""
+	return n.Blockchain != "" || n.Network != ""
 }
 
 // unlike says how n differs from the node the create asks for, or that the

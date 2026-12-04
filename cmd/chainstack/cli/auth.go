@@ -137,12 +137,11 @@ func (a *app) runLogin(cmd *cobra.Command, opts *loginOptions) error {
 	if !plausibleKey(key) {
 		return badKey("the API key", "Copy the key from the Chainstack console again, then run `chainstack auth login` again.")
 	}
-	if destErr := a.checkKeyDestination(apiURL); destErr != nil {
-		return destErr
-	}
-
 	var org json.RawMessage
-	if !opts.noVerify {
+	if !opts.noVerify { // --no-verify sends nothing; commands that send the key check its destination
+		if destErr := a.checkKeyDestination(apiURL); destErr != nil {
+			return destErr
+		}
 		if org, err = a.verifyKey(cmd.Context(), apiURL, key, fromEnv); err != nil {
 			return err
 		}

@@ -78,6 +78,17 @@ func TestNodesCreate_ReuseExistingReturnsOnlyANodeOnTheNetworkAskedFor(t *testin
 		assert.Empty(t, api.writes())
 	})
 
+	t.Run("a node the list gives only a cloud for isn't returned: a cloud doesn't say the network", func(t *testing.T) {
+		api := newNodeWritesAPI(t)
+		api.set(func(api *nodeWritesAPI) { api.appendNodeOn("eth-ci", "", "", "CC-0016") })
+		h := projectsHarness(t, &projectsAPI{fakeAPI: api.fakeAPI})
+
+		res := h.run(create("--reuse-existing")...)
+		assert.Equal(t, 1, res.code, res.err)
+		assert.Contains(t, errorOf(t, res.err)["message"], "but the node list doesn't say what it runs on")
+		assert.Empty(t, api.writes())
+	})
+
 	t.Run("a node the list gives only some fields for is compared by those", func(t *testing.T) {
 		api := newNodeWritesAPI(t)
 		api.set(func(api *nodeWritesAPI) { api.appendNodeOn("eth-ci", "ethereum-sepolia-testnet", "BC-1", "") })
