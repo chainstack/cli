@@ -106,7 +106,11 @@ func newSearchAPI(t *testing.T, s *searchAPI) *fakeAPI {
 				_, _ = w.Write([]byte(`{"error":{"code":"server_error","message":"Internal server error."}}`))
 			}
 		case r.Method == http.MethodGet && r.URL.Path == nodesPath:
-			if !s.look(w, []any{map[string]any{"id": "ND-1", "name": "eth-ci", "project": "PR-1"}}) {
+			made := map[string]any{
+				"id": "ND-1", "name": "eth-ci", "project": "PR-1",
+				"network": "ethereum-sepolia-testnet", "blockchain": "BC-1", "cloud": "CC-0016",
+			}
+			if !s.look(w, []any{made}) {
 				_, _ = w.Write([]byte(`{"count":0,"next":null,"results":[]}`))
 			}
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/projects/":

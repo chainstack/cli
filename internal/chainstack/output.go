@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -408,12 +409,34 @@ func markdownRows(rows []Row) string {
 	return sb.String()
 }
 
-// markdownCell escapes backslashes, then pipes, so a value can't end its cell
-// and fake a column.
+// markdownCell makes a value safe in a markdown table cell: safe for a
+// terminal first, then escaped, so a value can't end its cell and fake a
+// column, or turn into a link, an image or HTML.
 func markdownCell(s string) string {
-	s = terminalSafe(strings.ReplaceAll(s, `\`, `\\`))
-	return strings.ReplaceAll(s, "|", `\|`)
+	return charRef.ReplaceAllString(markdownEscaper.Replace(terminalSafe(s)), `\$0`)
 }
+
+// charRef is a character reference markdown decodes, such as &#x202E;,
+// &#8238; or &lt;. It's escaped, so it stays text: decoded, &#x202E; would be
+// the right-to-left override terminalSafe escapes when it's raw. An & that
+// starts no reference, as in a URL's ?a=1&b=2, stays as it is.
+var charRef = regexp.MustCompile(`&(#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
+
+// markdownEscaper backslash-escapes what markdown would act on in a cell:
+// a pipe that ends the cell, the brackets of a link or an image, < and > of
+// HTML and autolinks, and the marks of emphasis, code and strikethrough. Names
+// are written by anyone in the organization, so a name must stay text where
+// the table renders: no link to click, no image to load. Parentheses and !
+// stay as they are, as in "Prod (EU)": with its brackets escaped, nothing
+// makes them a link or an image. So does _: field names and many node names
+// are snake_case, and an underscore inside a word never starts emphasis. A
+// bare URL still renders as a link, showing where it goes.
+var markdownEscaper = strings.NewReplacer(
+	`\`, `\\`, "|", `\|`,
+	"[", `\[`, "]", `\]`,
+	"<", `\<`, ">", `\>`,
+	"*", `\*`, "`", "\\`", "~", `\~`,
+)
 
 // terminalSafe makes a string safe to show in a terminal. Values come from the
 // API, and org members set many of them — project names, origins, emails — so

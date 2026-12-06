@@ -270,9 +270,12 @@ func (c *Client) send(ctx context.Context, method, rawURL string, body, out any,
 	// Read the whole body first, so a timeout or a dropped connection while
 	// it arrives stays a network error; only JSON that arrived and can't be
 	// decoded is a DecodeError.
-	data, readErr := io.ReadAll(resp.Body)
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 	if readErr != nil {
 		return fmt.Errorf("cloud: read response %s: %w", rawURL, readErr)
+	}
+	if len(data) > MaxResponseBytes {
+		return &ResponseTooLargeError{Limit: MaxResponseBytes}
 	}
 	// Tolerate an empty 2xx body (e.g. 204): io.EOF means nothing to decode.
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(out); err != nil && !errors.Is(err, io.EOF) {
@@ -373,6 +376,21 @@ func sleep(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
+}
+
+// MaxResponseBytes is the most a response body may hold, as decompressed:
+// far more than a page of any Platform API list, and little enough that a
+// broken server or proxy can't exhaust memory.
+const MaxResponseBytes = 64 << 20
+
+// ResponseTooLargeError is a 2xx response whose body went past
+// MaxResponseBytes; reading stopped there.
+type ResponseTooLargeError struct {
+	Limit int64
+}
+
+func (e *ResponseTooLargeError) Error() string {
+	return fmt.Sprintf("cloud: response larger than %d bytes", e.Limit)
 }
 
 // DecodeError is a 2xx response whose body arrived but isn't the JSON

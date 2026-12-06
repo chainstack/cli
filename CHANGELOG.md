@@ -19,7 +19,9 @@ The first release of chainstack, the command-line interface for the Chainstack P
   that no longer works doesn't block signing in.
 - `nodes list`, `get`, `create`, `update` and `delete`. `create --network ethereum-mainnet`
   makes a Global Node; `--wait` waits until it's running; `--reuse-existing` makes running
-  the same create again safe. Deleting a node created in the console, rather than with an
+  the same create again safe. It returns an existing node only if it runs on the network
+  asked for, as the same kind of node; one with the name on another network is refused as
+  a duplicate, in the dry run too. Deleting a node created in the console, rather than with an
   API key, needs `--allow-console-created` outside a terminal.
 - `projects list`, `get`, `create`, `update` and `delete`.
 - A node or project create the API didn't confirm — no answer within 2 minutes, a dropped
@@ -37,7 +39,11 @@ The first release of chainstack, the command-line interface for the Chainstack P
 - `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
   about what a change opens or closes.
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
-  `--fields` to pick fields. Every list returns all rows; `--limit` caps them.
+  `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
+  `-o markdown`, values are escaped, so what someone typed can't become an image, HTML or a
+  link with hidden text where the table renders. A bare URL still shows as a link, and a
+  renderer that turns URLs into links can percent-decode its label, so a URL in a value is
+  judged by its target, never by how its label reads.
 - Errors as one JSON line on stderr with JSON output, each with a code and a hint; exit
   codes 0 (success), 1 (fix the command), 2 (transient; reads are safe to retry),
   4 (a missing or rejected API key) and 130 (interrupted by Ctrl-C, or 143 after a
@@ -52,11 +58,19 @@ The first release of chainstack, the command-line interface for the Chainstack P
   spaces, zero-width characters, Hangul fillers or blank Braille is refused.
 - `completion` takes one of bash, zsh or fish, and its refusal of anything else doesn't
   repeat what was typed.
+- A response from the API is read up to 64 MiB, counted decompressed; past that, reading
+  stops with `response_too_large` (exit 2), so a broken server or proxy can't exhaust
+  memory.
+- The API key goes only where it should. A `CHAINSTACK_API_URL` other than the default gets
+  a warning naming its host, and plain `http://` to a machine other than localhost is
+  refused before the key is sent, unless `CHAINSTACK_ALLOW_HTTP=1` opts in.
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
   flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed
-  gives its line, never its content. A mistyped command name is still shown: it can't be an
-  API key, which always has a `.`.
+  gives its line, never its content. A mistyped command name, or a `--network` that matches
+  nothing, is still shown when it looks like one: it can't be an API key, which always has a
+  `.`. As a backstop, all output has the key in use, and its part after the dot, replaced
+  by `(redacted)`, whatever printed it: a message from the server, a dry run's request body.
 - Ids are checked before any request: only letters, digits and `-`, as the Platform's ids
   are. An id with `/`, `..` or anything else that could change the request's path is
   refused with exit 1, and the error doesn't repeat it.

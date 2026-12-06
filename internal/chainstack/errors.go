@@ -48,6 +48,7 @@ const (
 	CodeProtected            = "protected"
 	CodeNodeFailed           = "node_failed"
 	CodeInterrupted          = "interrupted"
+	CodeResponseTooLarge     = "response_too_large"
 )
 
 // OutcomeUnknown is a write whose result couldn't be confirmed.
@@ -138,6 +139,15 @@ func FromAPI(err error) *Error {
 			Code:    CodeNetworkError,
 			Message: fmt.Sprintf("the API URL redirected to %s, which chainstack doesn't follow, so the API key isn't sent there", redirect.To),
 			Hint:    checkAPIURL, Detail: err.Error(), Exit: ExitTransient, Err: err,
+		}
+	}
+	var tooLarge *cloudapi.ResponseTooLargeError
+	if errors.As(err, &tooLarge) {
+		return &Error{
+			Code:    CodeResponseTooLarge,
+			Message: fmt.Sprintf("the Chainstack API's response was larger than %d MiB, so chainstack stopped reading it", tooLarge.Limit>>20),
+			Hint:    "Run the command again shortly. If it happens again, check CHAINSTACK_API_URL, if it's set.",
+			Exit:    ExitTransient, Err: err,
 		}
 	}
 	var apiErr *cloudapi.APIError

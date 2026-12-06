@@ -592,10 +592,96 @@ func (refuseConnections) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
 }
 
-func TestPlainHTTPWarningIsAJSONLineWithJSONOutput(t *testing.T) {
-	// Given a non-loopback http:// URL whose connection is refused
+// recordRequests is a transport that records each request's host and refuses
+// the connection, so a test can tell whether the key was sent anywhere.
+type recordRequests struct{ hosts *[]string }
+
+func (r recordRequests) RoundTrip(req *http.Request) (*http.Response, error) {
+	*r.hosts = append(*r.hosts, req.URL.Host)
+	return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+}
+
+func TestKeyDestination_PlainHTTPToAnotherMachineIsRefused(t *testing.T) {
+	var hosts []string
 	h := newHarness(t, "http://api.example.test")
 	h.env["CHAINSTACK_API_KEY"] = goodKey
+	h.transport = recordRequests{&hosts}
+
+	for _, args := range [][]string{{"auth", "status", "--verbose"}, {"nodes", "list"}, {"auth", "login", "--api-key-stdin"}} {
+		h.stdin = goodKey + "\n"
+		res := h.run(args...)
+		require.Equal(t, 1, res.code, args)
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "invalid", errObj["code"], args)
+		assert.Equal(t, "CHAINSTACK_API_URL is plain http:// to api.example.test, so the API key would cross the network "+
+			"unencrypted; nothing was sent", errObj["message"], args)
+		assert.Equal(t, "Use https://, or set CHAINSTACK_ALLOW_HTTP=1 if you mean to send it unencrypted.", errObj["hint"], args)
+		assert.NotContains(t, res.err, `{"request"`, args)
+	}
+	assert.Empty(t, hosts, "the key went nowhere")
+
+	// auth login --no-verify sends nothing, so it stores the key; commands that send it are refused
+	h.stdin = goodKey + "\n"
+	res := h.run("auth", "login", "--api-key-stdin", "--no-verify")
+	require.Equal(t, 0, res.code, res.err)
+	assert.Empty(t, hosts, "nothing sent")
+	assert.Equal(t, 1, h.run("nodes", "list").code)
+	assert.Empty(t, hosts)
+
+	// An opt-in value other than on doesn't count
+	h.env["CHAINSTACK_ALLOW_HTTP"] = "maybe"
+	assert.Equal(t, 1, h.run("auth", "status").code)
+	assert.Empty(t, hosts)
+}
+
+func TestKeyDestination_AnotherHTTPSHostIsNamedAndLocalhostIsExempt(t *testing.T) {
+	var hosts []string
+	h := newHarness(t, "https://api.example.test")
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+	h.transport = recordRequests{&hosts}
+
+	res := h.run("auth", "status")
+	assert.Equal(t, 2, res.code, "sent, and the connection refused")
+	assert.Contains(t, res.err, `{"warning":{"message":"Sending the API key to api.example.test, not api.chainstack.com: CHAINSTACK_API_URL is set."}}`)
+	assert.Equal(t, []string{"api.example.test"}, hosts)
+
+	for _, local := range []string{"http://127.0.0.1:1", "http://localhost:1", "http://[::1]:1", "https://127.0.0.1:1", "https://localhost:1"} {
+		h.env["CHAINSTACK_API_URL"] = local
+		res = h.run("auth", "status")
+		assert.Equal(t, 2, res.code, local)
+		assert.NotContains(t, res.err, "warning", local)
+	}
+}
+
+func TestKeyDestination_OnlyLocalhostAsGoSpellsItIsExempt(t *testing.T) {
+	// Go's proxy rules skip only the lower-case host localhost and loopback IPs;
+	// any other spelling can go through HTTP_PROXY, so it's another machine here.
+	var hosts []string
+	h := newHarness(t, "")
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+	h.transport = recordRequests{&hosts}
+
+	for _, other := range []string{"http://LOCALHOST:8080", "http://Localhost:8080", "http://localhost.:8080", "http://localhost.example.test"} {
+		h.env["CHAINSTACK_API_URL"] = other
+		res := h.run("auth", "status")
+		assert.Equal(t, 1, res.code, other)
+		assert.Contains(t, errorOf(t, res.err)["message"], "is plain http://", other)
+	}
+	assert.Empty(t, hosts, "the key went nowhere")
+
+	// The default host with its port, in any case, isn't another API URL
+	for _, def := range []string{"https://api.chainstack.com:443", "https://API.chainstack.com"} {
+		h.env["CHAINSTACK_API_URL"] = def
+		res := h.run("auth", "status")
+		assert.NotContains(t, res.err, "warning", def)
+	}
+}
+
+func TestPlainHTTPWarningIsAJSONLineWithJSONOutput(t *testing.T) {
+	// Given a non-loopback http:// URL, opted in to, whose connection is refused
+	h := newHarness(t, "http://api.example.test")
+	h.env["CHAINSTACK_API_KEY"] = goodKey
+	h.env["CHAINSTACK_ALLOW_HTTP"] = "1"
 	h.transport = refuseConnections{}
 	h.errTTY = true
 
@@ -608,7 +694,7 @@ func TestPlainHTTPWarningIsAJSONLineWithJSONOutput(t *testing.T) {
 	for _, line := range lines {
 		assert.True(t, json.Valid([]byte(line)), line)
 	}
-	assert.Contains(t, lines[0], `{"warning":{"message":"Sending the API key over plain HTTP`)
+	assert.Contains(t, lines[0], `{"warning":{"message":"Sending the API key over plain HTTP to api.example.test (CHAINSTACK_ALLOW_HTTP is set)"}}`)
 	assert.Contains(t, lines[1], `{"request":`)
 	assert.Equal(t, "network_error", errorOf(t, lines[2])["code"])
 	assert.Equal(t, 2, res.code)

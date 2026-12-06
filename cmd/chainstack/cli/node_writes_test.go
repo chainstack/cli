@@ -44,8 +44,14 @@ type nodeWritesAPI struct {
 	dupGlobal  bool              // the catalog has a second Global option for the Sepolia network
 	creators   map[string]string // a node's creator in v1: "person" or "none"; otherwise an API key's user
 	appearIn   int               // after failDropThenAppear, the node list that shows the node: 2 is the second
-	listsFail  bool              // once a write is sent, node lists answer 503
-	wrote      bool
+	// appearElsewhere makes the node that appears one with the name on another network
+	appearElsewhere bool
+	// appearUnknown makes it one the list gives no network, blockchain or cloud for
+	appearUnknown bool
+	// appearWithUnknown makes a matching node appear next to such a one
+	appearWithUnknown bool
+	listsFail         bool // once a write is sent, node lists answer 503
+	wrote             bool
 }
 
 func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
@@ -105,7 +111,16 @@ func newNodeWritesAPI(t *testing.T) *nodeWritesAPI {
 		case r.Method == http.MethodGet && path == nodesPath:
 			if api.appearIn > 0 {
 				api.appearIn--
-				if api.appearIn == 0 {
+				switch {
+				case api.appearIn != 0:
+				case api.appearElsewhere:
+					api.appendNodeOn("eth-ci", "linea-mainnet", "BC-2", "CC-0017")
+				case api.appearUnknown:
+					api.appendNodeOn("eth-ci", "", "", "")
+				case api.appearWithUnknown:
+					api.appendNode("eth-ci")
+					api.appendNodeOn("eth-ci", "", "", "")
+				default:
 					api.appendNode("eth-ci")
 				}
 			}
