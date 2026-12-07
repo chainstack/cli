@@ -55,7 +55,8 @@ The first release of chainstack, the command-line interface for the Chainstack P
   create; `--allow-duplicate` goes ahead anyway.
 - A node's or project's name is checked before any request, `--dry-run` included: at most
   255 characters, as the API takes, and at least one visible character. A name of only
-  spaces, zero-width characters, Hangul fillers or blank Braille is refused.
+  spaces, zero-width characters, Hangul fillers, blank Braille or object replacement
+  characters is refused.
 - `completion` takes one of bash, zsh or fish, and its refusal of anything else doesn't
   repeat what was typed.
 - A response from the API is read up to 64 MiB, counted decompressed; past that, reading
@@ -65,7 +66,8 @@ The first release of chainstack, the command-line interface for the Chainstack P
   a warning naming its host, and plain `http://` to a machine other than localhost is
   refused before the key is sent, unless `CHAINSTACK_ALLOW_HTTP=1` opts in.
 - Errors never repeat what was typed, which may be an API key in the wrong place: an unknown
-  flag says `unknown flag`, with the closest real flag in the hint; a bad `-o` value or
+  flag is named only when it's lowercase letters and dashes, as real flags are, and
+  otherwise says `unknown flag`, with the closest real flag in the hint either way; a bad `-o` value or
   `--fields` entry is named by its flag and position; a config file that can't be parsed
   gives its line, never its content. A mistyped command name, or a `--network` that matches
   nothing, is still shown when it looks like one: it can't be an API key, which always has a

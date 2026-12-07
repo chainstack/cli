@@ -430,6 +430,9 @@ func groupRunE(cmd *cobra.Command, args []string) error {
 	return cmd.Help()
 }
 
+// flagWord is what a mistyped long flag looks like, after its dashes.
+var flagWord = regexp.MustCompile(`^[a-z][a-z-]{0,29}$`)
+
 // commandWord is what a mistyped command looks like. Anything else, such as
 // an API key typed in the wrong place, isn't repeated in the error, which can
 // end up in a CI log.
@@ -507,8 +510,13 @@ func flagErrorMessage(err error) string {
 	case errors.As(err, &unknown) && unknown.GetSpecifiedShortnames() != "":
 		return "unknown flag: -" + unknown.GetSpecifiedName() // one letter, never more
 	case errors.As(err, &unknown):
-		// No name: what was typed after the dashes may be an API key. The hint
-		// names the real flag it's closest to.
+		// Named only when it looks like a flag, lowercase letters and dashes,
+		// as every real flag is: an API key has a dot, and its secret part,
+		// pasted alone, has capitals or digits. The hint names the real flag
+		// it's closest to.
+		if name := unknown.GetSpecifiedName(); flagWord.MatchString(name) {
+			return "unknown flag: --" + name
+		}
 		return "unknown flag"
 	case errors.As(err, &required) && required.GetSpecifiedShortnames() != "":
 		return "flag needs a value: -" + required.GetSpecifiedName()

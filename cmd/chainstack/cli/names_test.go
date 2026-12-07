@@ -27,6 +27,7 @@ func TestNames_TheAPIsLengthLimitAndVisibleCharacters(t *testing.T) {
 			{"\u115f\u1160\uffa0", "--name has no visible characters"},  // the other Hangul fillers
 			{"\u2800\u2800\u2800", "--name has no visible characters"},  // BRAILLE PATTERN BLANK
 			{"\u3164 \u2800\u200b", "--name has no visible characters"}, // mixed
+			{"\ufffc\ufffc", "--name has no visible characters"},        // OBJECT REPLACEMENT CHARACTER
 		} {
 			res := h.run(append(prefix, "--name", tc.name)...)
 			require.Equal(t, 1, res.code, prefix)
