@@ -86,6 +86,7 @@ func TestFlagMistakes_NameTheFix(t *testing.T) {
 		{[]string{"nodes", "list", "--zzzzzz"}, "unknown flag: --zzzzzz", "Run `chainstack nodes list --help` for usage."},
 		{[]string{"deployment-options", "list", "-o", "--markdown"}, "unknown output format in --output", "Pass -o markdown, without the dashes."},
 		{[]string{"deployment-options", "list", "table"}, "`chainstack deployment-options list` takes no arguments: \"table\" is an output format", "Pass -o table."},
+		{[]string{"nodes", "list", "--naem=abcd1234.a-secret"}, "unknown flag: --naem", "Did you mean --name?"}, // named; its value isn't
 		{[]string{"nodes", "list", "--abcd1234.a-secret"}, "unknown flag", "Run `chainstack nodes list --help` for usage."},
 		{[]string{"nodes", "list", "--Ab12Cd34-a-secret"}, "unknown flag", "Run `chainstack nodes list --help` for usage."},
 		{[]string{"nodes", "list", "--abcd1234.a-secret=x"}, "unknown flag", "Run `chainstack nodes list --help` for usage."},
