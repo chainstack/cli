@@ -8,11 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// requestsSent is every request the rules fake got.
-func (api *rulesAPI) requestsSent() []string {
-	api.mu.Lock()
-	defer api.mu.Unlock()
-	return append([]string(nil), api.requests...)
+// requestsSent is how many requests reached the fake server at all, counted
+// before its handler checks the key, so a refused one counts too.
+func (api *rulesAPI) requestsSent() int {
+	api.fakeAPI.mu.Lock()
+	defer api.fakeAPI.mu.Unlock()
+	return api.fakeAPI.requests
 }
 
 // writesSent is every request the rules fake got that wasn't a read.
@@ -45,7 +46,7 @@ func TestRuleValues_WhatTheRuleTypeCantTakeIsRefusedBeforeAnyWrite(t *testing.T)
 
 			res := h.run(append([]string{"access-rules", "create", "ND-1", "--type", tc.ruleType, "--value", tc.value}, extra...)...)
 			require.Equal(t, 1, res.code, "create %s %q %v: %s", tc.ruleType, tc.value, extra, res.err)
-			assert.Empty(t, api.requestsSent(), "create refuses before any request")
+			assert.Zero(t, api.requestsSent(), "create refuses before any request")
 			assert.Empty(t, res.out, "nothing printed as a result")
 			errObj := errorOf(t, res.err)
 			assert.Equal(t, "invalid", errObj["code"], tc.value)
@@ -92,7 +93,7 @@ func TestRuleValues_UpdatingARuleOfAnUnknownTypeFailsClosed(t *testing.T) {
 		assert.Empty(t, res.out)
 		errObj := errorOf(t, res.err)
 		assert.Equal(t, "invalid", errObj["code"])
-		assert.Equal(t, "rule NAR-1's type isn't ip or origin, so --value can't be checked; nothing was sent", errObj["message"])
+		assert.Equal(t, "rule NAR-1's type isn't ip or origin, so --value can't be checked; no update was sent", errObj["message"])
 		assert.Empty(t, api.writesSent())
 	}
 }

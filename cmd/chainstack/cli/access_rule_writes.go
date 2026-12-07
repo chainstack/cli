@@ -306,7 +306,7 @@ func (a *app) runAccessRulesUpdate(cmd *cobra.Command, node, ruleID string, opts
 		// type the CLI can't check fails closed, so a dry run never passes a
 		// value the write would be refused.
 		if rule.Type != ruleTypeIP && rule.Type != ruleTypeOrigin {
-			return chainstack.Invalid(fmt.Sprintf("rule %s's type isn't ip or origin, so --value can't be checked; nothing was sent", ruleID),
+			return chainstack.Invalid(fmt.Sprintf("rule %s's type isn't ip or origin, so --value can't be checked; no update was sent", ruleID),
 				"Change it in the console, or delete it and create a rule of type ip or origin.")
 		}
 		if valueErr := checkRuleValue(rule.Type, *body.Value); valueErr != nil {
