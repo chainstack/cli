@@ -186,6 +186,9 @@ func (a *app) runAccessRulesCreate(cmd *cobra.Command, node string, opts *access
 	if value == "" {
 		return chainstack.Invalid("--value is required", "Pass the IP address or origin the rule allows.")
 	}
+	if err := checkRuleValue(ruleType, value); err != nil {
+		return err
+	}
 	if err := a.checkWriteFields(accessRuleFields...); err != nil {
 		return err
 	}
@@ -299,6 +302,10 @@ func (a *app) runAccessRulesUpdate(cmd *cobra.Command, node, ruleID string, opts
 	}
 	ruleID = cmp.Or(rule.ID, ruleID)
 	if body.Value != nil && rule.ID != "" {
+		// The rule's type is known once it's read: still before anything is sent.
+		if valueErr := checkRuleValue(rule.Type, *body.Value); valueErr != nil {
+			return valueErr
+		}
 		checks = append(checks, ruleValueCheck(node, rule, *body.Value, before, opts.allowDuplicate))
 	}
 	after := before

@@ -105,9 +105,9 @@ func newRulesAPI(t *testing.T, rules ...[3]string) *rulesAPI {
 				page = max(page, 1)
 				writePage(w, srv.URL, path, rows, (page-1)*2, "page", page+1, r.URL.Query())
 			case http.MethodPost:
-				if strings.Contains(body["value"], "/") { // the API's validation body, without its envelope
+				if strings.HasPrefix(body["value"], "-") { // the API's validation body, without its envelope
 					w.WriteHeader(http.StatusBadRequest)
-					_, _ = w.Write([]byte(`{"value":["Enter a valid IPv4 or IPv6 address."]}`))
+					_, _ = w.Write([]byte(`{"value":["Enter a valid origin."]}`))
 					return
 				}
 				rule := api.add(body["type"], body["value"], "deactivated")
@@ -432,6 +432,7 @@ func TestAccessRulesUpdate(t *testing.T) {
 	api.set(func(api *rulesAPI) {
 		api.add("ip", "9.9.9.9", "deactivated")
 		api.add("origin", "a.com", "activated")
+		api.add("origin", "9.9.9.8", "activated") // a value an ip rule can take too
 	})
 	res = h.run("access-rules", "update", "ND-1", "NAR-1", "--value", "9.9.9.9")
 	assert.Equal(t, 1, res.code, "a value another rule of the type has is refused")
@@ -443,7 +444,7 @@ func TestAccessRulesUpdate(t *testing.T) {
 	res = h.run("access-rules", "update", "ND-1", "NAR-1", "--value", "5.6.7.8")
 	require.Equal(t, 0, res.code, "its own value: %s", res.err)
 	assert.NotContains(t, res.err, "no longer allows", "nothing changed")
-	res = h.run("access-rules", "update", "ND-1", "NAR-1", "--value", "a.com")
+	res = h.run("access-rules", "update", "ND-1", "NAR-1", "--value", "9.9.9.8")
 	require.Equal(t, 0, res.code, "another type's rule isn't the same rule: %s", res.err)
 	res = h.run("access-rules", "update", "ND-1", "NAR-1", "--value", "9.9.9.9", "--allow-duplicate")
 	require.Equal(t, 0, res.code, res.err)
@@ -713,12 +714,13 @@ func TestAccessRuleWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 }
 
 func TestAccessRulesCreate_TheAPIsFieldErrors(t *testing.T) {
-	res := rulesHarness(t, newRulesAPI(t)).run("access-rules", "create", "ND-1", "--type", "ip", "--value", "203.0.113.0/24")
+	// A value the CLI lets through and the API refuses: its field errors are shown
+	res := rulesHarness(t, newRulesAPI(t)).run("access-rules", "create", "ND-1", "--type", "origin", "--value", "-bad.example.com")
 
 	assert.Equal(t, 1, res.code)
 	errObj := errorOf(t, res.err)
 	assert.Equal(t, "invalid", errObj["code"])
-	assert.Equal(t, map[string]any{"value": []any{"Enter a valid IPv4 or IPv6 address."}}, errObj["fields"])
+	assert.Equal(t, map[string]any{"value": []any{"Enter a valid origin."}}, errObj["fields"])
 }
 
 func TestAccessRuleWrites_WhatTheNodeIsLeftWith(t *testing.T) {
