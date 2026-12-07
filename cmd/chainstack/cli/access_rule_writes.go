@@ -69,7 +69,7 @@ request.`,
 		"create it even if the node already has a rule of this type for this value (default: refuse)")
 	cmd.MarkFlagsMutuallyExclusive("reuse-existing", "allow-duplicate")
 	addDryRunFlag(cmd, &opts.writeOptions)
-	enumCompletion(cmd, "type", "ip", "origin")
+	enumCompletion(cmd, "type", ruleTypeIP, ruleTypeOrigin)
 	return cmd
 }
 
@@ -178,7 +178,7 @@ func (a *app) runAccessRulesCreate(cmd *cobra.Command, node string, opts *access
 	if err := cleanID("node", "chainstack nodes list", &node); err != nil {
 		return err
 	}
-	ruleType, typeErr := oneOf("--type", opts.ruleType, "ip", "origin")
+	ruleType, typeErr := oneOf("--type", opts.ruleType, ruleTypeIP, ruleTypeOrigin)
 	if typeErr != nil {
 		return typeErr
 	}
@@ -302,7 +302,13 @@ func (a *app) runAccessRulesUpdate(cmd *cobra.Command, node, ruleID string, opts
 	}
 	ruleID = cmp.Or(rule.ID, ruleID)
 	if body.Value != nil && rule.ID != "" {
-		// The rule's type is known once it's read: still before anything is sent.
+		// The rule's type is known once it's read: still before the write. A
+		// type the CLI can't check fails closed, so a dry run never passes a
+		// value the write would be refused.
+		if rule.Type != ruleTypeIP && rule.Type != ruleTypeOrigin {
+			return chainstack.Invalid(fmt.Sprintf("rule %s's type isn't ip or origin, so --value can't be checked; nothing was sent", ruleID),
+				"Change it in the console, or delete it and create a rule of type ip or origin.")
+		}
 		if valueErr := checkRuleValue(rule.Type, *body.Value); valueErr != nil {
 			return valueErr
 		}
@@ -557,7 +563,7 @@ func droppedValue(before []accessRule, rule accessRule, value string, after []ac
 // origin by name, with "*" for any origin and "*.example.com" for
 // example.com and its subdomains.
 func covers(r accessRule, value string) bool {
-	if r.Type != "origin" {
+	if r.Type != ruleTypeOrigin {
 		return sameValue(r.Value, value)
 	}
 	allowed, v := strings.ToLower(r.Value), strings.ToLower(value)
@@ -714,8 +720,8 @@ func withStatusOnly(rules []accessRule, status string) []accessRule {
 func checksOn(rules []accessRule) (ip, origin bool) {
 	for _, r := range rules {
 		if r.Status == ruleActivated {
-			ip = ip || r.Type == "ip"
-			origin = origin || r.Type == "origin"
+			ip = ip || r.Type == ruleTypeIP
+			origin = origin || r.Type == ruleTypeOrigin
 		}
 	}
 	return ip, origin

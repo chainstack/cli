@@ -77,7 +77,7 @@ true only when --limit left rules out.`,
 	flags.StringVar(&opts.filter.Status, "status", "",
 		"only rules with this status: activated or deactivated (default: any status)")
 	addLimitFlag(cmd, &opts.limit, "rules")
-	enumCompletion(cmd, "type", "ip", "origin")
+	enumCompletion(cmd, "type", ruleTypeIP, ruleTypeOrigin)
 	enumCompletion(cmd, "status", "activated", "deactivated")
 	return cmd
 }
@@ -183,7 +183,7 @@ func accessRulesError(err error, current chainstack.Context) *chainstack.Error {
 func checkRuleFilter(filter *cloudapi.AccessRuleFilter) error {
 	var err error
 	if strings.TrimSpace(filter.Type) != "" {
-		if filter.Type, err = oneOf("--type", filter.Type, "ip", "origin"); err != nil {
+		if filter.Type, err = oneOf("--type", filter.Type, ruleTypeIP, ruleTypeOrigin); err != nil {
 			return err
 		}
 	}

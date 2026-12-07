@@ -8,6 +8,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// requestsSent is every request the rules fake got.
+func (api *rulesAPI) requestsSent() []string {
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	return append([]string(nil), api.requests...)
+}
+
 // writesSent is every request the rules fake got that wasn't a read.
 func (api *rulesAPI) writesSent() []string {
 	api.mu.Lock()
@@ -38,6 +45,8 @@ func TestRuleValues_WhatTheRuleTypeCantTakeIsRefusedBeforeAnyWrite(t *testing.T)
 
 			res := h.run(append([]string{"access-rules", "create", "ND-1", "--type", tc.ruleType, "--value", tc.value}, extra...)...)
 			require.Equal(t, 1, res.code, "create %s %q %v: %s", tc.ruleType, tc.value, extra, res.err)
+			assert.Empty(t, api.requestsSent(), "create refuses before any request")
+			assert.Empty(t, res.out, "nothing printed as a result")
 			errObj := errorOf(t, res.err)
 			assert.Equal(t, "invalid", errObj["code"], tc.value)
 			assert.Equal(t, tc.message, errObj["message"], tc.value)
@@ -49,6 +58,7 @@ func TestRuleValues_WhatTheRuleTypeCantTakeIsRefusedBeforeAnyWrite(t *testing.T)
 			}
 			res = h.run(append([]string{"access-rules", "update", "ND-1", rule, "--value", tc.value}, extra...)...)
 			require.Equal(t, 1, res.code, "update %s %q %v: %s", tc.ruleType, tc.value, extra, res.err)
+			assert.Empty(t, res.out, "nothing printed as a result")
 			assert.Equal(t, tc.message, errorOf(t, res.err)["message"], tc.value)
 			assert.NotContains(t, res.out+res.err, tc.value, "the value isn't repeated")
 
@@ -68,5 +78,21 @@ func TestRuleValues_WhatTheRuleTypeCantTakeIsRefusedBeforeAnyWrite(t *testing.T)
 	for _, tc := range accepted {
 		res := rulesHarness(t, newRulesAPI(t)).run("access-rules", "create", "ND-1", "--type", tc.ruleType, "--value", tc.value, "--dry-run")
 		assert.Equal(t, 0, res.code, "%s %q: %s", tc.ruleType, tc.value, res.err)
+	}
+}
+
+func TestRuleValues_UpdatingARuleOfAnUnknownTypeFailsClosed(t *testing.T) {
+	// The API's types are ip and origin; one the CLI doesn't know can't be
+	// checked, so its --value isn't sent, and the dry run says the same.
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		api := newRulesAPI(t, [3]string{"geo", "EU", "deactivated"})
+		res := rulesHarness(t, api).run(append([]string{"access-rules", "update", "ND-1", "NAR-1", "--value", "1.2.3.4"}, extra...)...)
+
+		require.Equal(t, 1, res.code, "%v: %s", extra, res.err)
+		assert.Empty(t, res.out)
+		errObj := errorOf(t, res.err)
+		assert.Equal(t, "invalid", errObj["code"])
+		assert.Equal(t, "rule NAR-1's type isn't ip or origin, so --value can't be checked; nothing was sent", errObj["message"])
+		assert.Empty(t, api.writesSent())
 	}
 }
