@@ -87,7 +87,9 @@ Every command has `--help`, with its fields, flags and examples.
 - **Writes:** `--dry-run` runs the checks and prints the request and the organization it
   would change; deletes ask for confirmation in a terminal and need `--yes` elsewhere. A
   node's or project's name has at most 255 characters and something visible in it; any
-  other name is refused with `invalid`, exit 1, before any request.
+  other name is refused with `invalid`, exit 1, before any request. So is an access rule's
+  value its type can't take: an ip rule takes one address, not a range, and an origin
+  rule a host name with no scheme or path.
 - **Retries:** a create refuses a name already in use — a node's in its project, a
   project's, or an access rule's value on its node — and so does a rename. With
   `--reuse-existing` a create returns the existing one instead, so running the same

@@ -95,7 +95,9 @@ with the close names when it matches nothing.
   unless `--allow-console-created` is passed. Pass it only when the user asked to delete that
   very node, or confirmed after the refusal — never in advance, as a precaution.
 - A new access rule starts deactivated: activate it, or it does nothing. With no active
-  rules, a node accepts any IP address and origin. `access-rules set-status` switches every
+  rules, a node accepts any IP address and origin. An ip rule's value is one address, not a
+  range; an origin rule's is a host name (`example.com`), `*.example.com` or `*`, with no
+  `https://` or path. Anything else is refused with `invalid` before any request. `access-rules set-status` switches every
   rule on the node at once; `update` switches one.
 - Once a node has an active origin rule, its endpoints refuse requests without an `Origin`
   header, which curl doesn't send: test with `curl -H 'Origin: https://example.com' …`.
