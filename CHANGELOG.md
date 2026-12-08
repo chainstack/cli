@@ -37,9 +37,12 @@ The first release of chainstack, the command-line interface for the Chainstack P
   in a CI log carries no personal data.
 - `deployment-options list`: what the organization can deploy, by network.
 - `access-rules list`, `get`, `create`, `update`, `delete` and `set-status`, with warnings
-  about what a change opens or closes. A rule's value is checked before any request,
-  `--dry-run` included: an ip rule takes one IPv4 or IPv6 address, not a range; an origin
-  rule takes a host name, `*.` and a host name, or `*`, with no scheme, path or space.
+  about what a change opens or closes. A rule's value is checked before it's sent,
+  `--dry-run` included — by `create` before any request, by `update` once it has read the
+  rule's type: an ip rule takes one IPv4 or IPv6 address, not a range; an origin rule takes
+  a host name, `*.` and a host name, or `*`, with no scheme, path or space. `update --value`
+  also refuses a rule whose type isn't ip or origin. The API decides anything else, such as
+  a port.
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
   `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
   `-o markdown`, values are escaped, so what someone typed can't become an image, HTML or a
