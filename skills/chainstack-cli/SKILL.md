@@ -97,11 +97,11 @@ with the close names when it matches nothing.
 - A new access rule starts deactivated: activate it, or it does nothing. With no active
   rules, a node accepts any IP address and origin. An ip rule's value is one address, not a
   range; an origin rule's is a host name (`example.com`), `*.example.com` or `*`, with no
-  `https://`, path or space. Those are refused with `invalid` before the write — by `create`
-  before any request, by `update` after reading the rule — and so is `update --value` on a
-  rule whose type isn't ip or origin. The API decides the rest, such as a port, so a clean
-  dry run doesn't promise the write succeeds. `access-rules set-status` switches every
-  rule on the node at once; `update` switches one.
+  scheme (`https://`), path or space. Those are refused with `invalid` before the write — by
+  `create` before any request, by `update` after reading the rule — and so is
+  `update --value` on a rule whose type isn't ip or origin. The API decides the rest, such
+  as a port, so a clean dry run doesn't promise the write succeeds. `access-rules
+  set-status` switches every rule on the node at once; `update` switches one.
 - Once a node has an active origin rule, its endpoints refuse requests without an `Origin`
   header, which curl doesn't send: test with `curl -H 'Origin: https://example.com' …`.
 
