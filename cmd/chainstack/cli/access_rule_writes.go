@@ -39,9 +39,8 @@ func (a *app) newAccessRulesCreateCmd() *cobra.Command {
 		Long: `create adds an access rule to a node and returns it. A new rule starts
 deactivated: it has no effect until update --status activated or set-status
 activates it. An ip rule's value is one IPv4 or IPv6 address, not a range; an
-origin rule's is a host name without a scheme such as https://, a path or a
-space, as in example.com, *.example.com for it and its subdomains, or * for
-any origin.
+origin rule's is a host name without a scheme, path or space, as in
+example.com, *.example.com for it and its subdomains, or * for any origin.
 
 If the node already has a rule of that type for the value, create refuses, so
 a create run twice doesn't make two rules for it: --reuse-existing returns that

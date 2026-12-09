@@ -185,6 +185,7 @@ func TestTheCLIsPages(t *testing.T) {
 		require.NoError(t, err, path)
 		text := string(body)
 		assert.True(t, strings.HasPrefix(text, "---\ntitle: \""+path+"\"\n"), path)
+		assert.NotRegexp(t, `\]\(https?://\)`, text, "%s links a URL with no host", path)
 		for i, line := range strings.Split(prose(text), "\n") {
 			assert.False(t, unescaped.MatchString(line), "%s, prose line %d: %q", path, i+1, line)
 		}
