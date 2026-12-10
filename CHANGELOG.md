@@ -15,7 +15,7 @@ a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
 the Platform API as it sends it: a node's endpoints and its other `details` keys, and the
 fields of projects, access rules, deployment options and the organization.
 
-## [1.0.0] - 2026-12-10
+## [1.0.0] - 2026-12-11
 
 The first release of chainstack, the command-line interface for the Chainstack Platform.
 
