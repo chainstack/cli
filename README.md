@@ -5,10 +5,14 @@ and manage projects, nodes and node access rules from a terminal, a script, CI, 
 agent.
 
 chainstack follows [Semantic Versioning](https://semver.org). The `schema` field of every
-JSON and YAML result, `chainstack/v1`, names the output contract: within a major version,
-fields are only added, and an exit code keeps its meaning. Projects, access rules,
-deployment options and the organization in `auth status` carry the Platform API's own
-fields; the node shape, lists, dry runs and errors are the CLI's.
+JSON and YAML result, `chainstack/v1`, names the output contract: within a major version, a
+field the CLI owns is never renamed or removed, and an exit code never changes meaning.
+The CLI owns the list envelope, dry runs, errors and warnings, `creator` on nodes and
+projects, and a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`,
+`network`, `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`,
+`client`, `created_at` and the `auth_*` credentials. Every other field comes from the
+Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+fields of projects, access rules, deployment options and the organization in `auth status`.
 
 ## Install
 

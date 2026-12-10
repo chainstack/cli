@@ -40,6 +40,13 @@ with the close names when it matches nothing.
 
 - Without a terminal the output is JSON. **A list is an object, not an array:**
   `{"schema", "items", "has_more"}` — read rows with `jq '.items[]'`.
+- `"schema": "chainstack/v1"` is on every JSON and YAML result. Within v1, the fields the CLI
+  owns stay: the list envelope, dry runs, errors and warnings, `creator` on nodes and
+  projects, and a node's fixed fields — `id`, `name`, `status`, `project`, `protocol`,
+  `network`, `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`,
+  `client`, `created_at` and `auth_*`. A node's endpoints, such as `https_endpoint`, its other
+  `details` keys, and the fields of projects, access rules and deployment options are the
+  API's, and change if the API changes them.
 - Pass `--fields id,name,…` to keep output small. In a large organization a full `nodes list`
   takes a while: when you need only a few, add `--limit` (it stops reading once that many
   match, unless `--order-by`, `--type` or `--archive` is set); otherwise get what you need in

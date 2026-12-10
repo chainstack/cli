@@ -4,9 +4,13 @@ All notable changes to chainstack are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0, a field the CLI
 owns is never renamed or removed from the JSON output, and an exit code never changes
-meaning, without a new major version. The CLI owns the node shape, the list envelope, dry
-runs and errors; projects, access rules, deployment options and the organization in
-`auth status` carry the Platform API's own fields.
+meaning, without a new major version.
+The CLI owns the list envelope, dry runs, errors and warnings, `creator` on nodes and
+projects, and a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`,
+`network`, `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`,
+`client`, `created_at` and the `auth_*` credentials. Every other field comes from the
+Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+fields of projects, access rules, deployment options and the organization in `auth status`.
 
 ## [1.0.0] - 2026-12-10
 
