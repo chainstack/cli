@@ -241,7 +241,7 @@ func TestLogin_StoresAVerifiedKey(t *testing.T) {
 	// Then the result is auth status's, and the key is stored privately
 	require.Equal(t, 0, res.code, res.err)
 	got := decode(t, res.out)
-	assert.Equal(t, "chainstack/v0", got["schema"])
+	assert.Equal(t, "chainstack/v1", got["schema"])
 	assert.Equal(t, map[string]any{"id": "RG-123456", "name": "Acme", "extra": "kept"}, got["organization"])
 	assert.Equal(t, api.URL, got["api_url"])
 	assert.Equal(t, "abc123", got["key_prefix"])
@@ -405,7 +405,7 @@ func TestStatus(t *testing.T) {
 		h.env["CHAINSTACK_API_KEY"] = goodKey
 		res := h.run("auth", "status", "--fields", "key_source,api_url")
 		require.Equal(t, 0, res.code, res.err)
-		assert.Equal(t, `{"schema":"chainstack/v0","key_source":"env","api_url":"`+api.URL+`"}`+"\n", res.out)
+		assert.Equal(t, `{"schema":"chainstack/v1","key_source":"env","api_url":"`+api.URL+`"}`+"\n", res.out)
 
 		res = h.run("auth", "status", "--fields", "nope")
 		assert.Equal(t, 1, res.code)
@@ -488,7 +488,7 @@ func TestLogout(t *testing.T) {
 
 	res := h.run("auth", "logout")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","context":"cloud","key_removed":true}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","context":"cloud","key_removed":true}`, res.out)
 	assert.Equal(t, 4, h.run("auth", "status").code, "the key is gone")
 
 	// A second logout still succeeds, and warns when the env key stays in use
@@ -517,7 +517,7 @@ func TestVersionAndCompletion(t *testing.T) {
 	res := h.run("version")
 	require.Equal(t, 0, res.code, res.err)
 	got := decode(t, res.out)
-	assert.Equal(t, "chainstack/v0", got["schema"])
+	assert.Equal(t, "chainstack/v1", got["schema"])
 	assert.Equal(t, "dev", got["version"])
 
 	for _, shell := range []string{"bash", "zsh", "fish"} {

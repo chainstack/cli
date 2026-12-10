@@ -191,7 +191,7 @@ func list(t *testing.T, out string) (ids []string, hasMore bool) {
 		HasMore bool             `json:"has_more"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(out), &env), out)
-	require.Equal(t, "chainstack/v0", env.Schema)
+	require.Equal(t, "chainstack/v1", env.Schema)
 	for _, item := range env.Items {
 		ids = append(ids, fmt.Sprint(item["id"]))
 	}
@@ -204,7 +204,7 @@ func TestProjectsList_ReturnsEveryProjectPastBrokenNextLinks(t *testing.T) {
 	res := readsHarness(t, api).run("projects", "list")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v0","items":[{"id":"PR-0","name":"project-0",`), res.out)
+	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v1","items":[{"id":"PR-0","name":"project-0",`), res.out)
 	ids, hasMore := list(t, res.out)
 	assert.Equal(t, []string{"PR-0", "PR-1", "PR-2", "PR-3", "PR-4"}, ids)
 	assert.False(t, hasMore)
@@ -293,7 +293,7 @@ func TestProjectsList_Formats(t *testing.T) {
 	h.outTTY = false
 	res = h.run("projects", "list", "-o", "yaml", "--fields", "name", "--limit", "1")
 	require.Equal(t, 0, res.code, res.err)
-	assert.Equal(t, "schema: chainstack/v0\nitems:\n- name: project-0\nhas_more: true\n", res.out)
+	assert.Equal(t, "schema: chainstack/v1\nitems:\n- name: project-0\nhas_more: true\n", res.out)
 }
 
 func TestProjectsList_Fields(t *testing.T) {
@@ -301,7 +301,7 @@ func TestProjectsList_Fields(t *testing.T) {
 
 	res := h.run("projects", "list", "--fields", "id,members", "--limit", "3")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[{"id":"PR-0","members":null},{"id":"PR-1","members":null},{"id":"PR-2","members":2}],"has_more":true}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[{"id":"PR-0","members":null},{"id":"PR-1","members":null},{"id":"PR-2","members":2}],"has_more":true}`, res.out)
 	assertInOrder(t, res.out, `"schema"`, `"items"`, `{"id":"PR-0","members":null}`, `"has_more"`)
 
 	res = h.run("projects", "list", "--fields", "nope")
@@ -311,7 +311,7 @@ func TestProjectsList_Fields(t *testing.T) {
 
 	res = h.run("projects", "list", "--name", "no-such-project", "--fields", "nope")
 	require.Equal(t, 0, res.code, "an empty list has nothing to check --fields against")
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[],"has_more":false}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[],"has_more":false}`, res.out)
 
 	h.outTTY = true
 	res = h.run("projects", "list", "--name", "no-such-project")
@@ -326,7 +326,7 @@ func TestProjectsGet(t *testing.T) {
 	res := h.run("projects", "get", "PR-2")
 	require.Equal(t, 0, res.code, res.err)
 	got := decode(t, res.out)
-	assert.Equal(t, "chainstack/v0", got["schema"])
+	assert.Equal(t, "chainstack/v1", got["schema"])
 	assert.Equal(t, "PR-2", got["id"])
 	assert.InDelta(t, 2, got["members"], 0)
 
@@ -359,7 +359,7 @@ func TestDeploymentOptionsList(t *testing.T) {
 
 	res = h.run("deploy-options", "list", "--network", "ETHEREUM-MAINNET", "--fields", "blockchain,cloud")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[{"blockchain":"BC-000-000-008","cloud":"CC-0016"}],"has_more":false}`, res.out,
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[{"blockchain":"BC-000-000-008","cloud":"CC-0016"}],"has_more":false}`, res.out,
 		"only the Global Node option: the CC-0025 row is another kind of node")
 
 	res = h.run("deployment-options", "list", "--protocol", "ethereum", "--cloud", "cc-0016", "--fields", "network")
@@ -437,7 +437,7 @@ func TestAccessRules(t *testing.T) {
 
 		res = h.run("access-rules", "list", "ND-EMPTY")
 		require.Equal(t, 0, res.code, res.err)
-		assert.JSONEq(t, `{"schema":"chainstack/v0","items":[],"has_more":false}`, res.out)
+		assert.JSONEq(t, `{"schema":"chainstack/v1","items":[],"has_more":false}`, res.out)
 		assert.Empty(t, res.err, "JSON says it all")
 	})
 
@@ -453,7 +453,7 @@ func TestAccessRules(t *testing.T) {
 	t.Run("get", func(t *testing.T) {
 		res := h.run("access-rules", "get", "ND-GLOBAL", "NAR-1", "--fields", "value,status")
 		require.Equal(t, 0, res.code, res.err)
-		assert.JSONEq(t, `{"schema":"chainstack/v0","value":"203.0.113.10","status":"activated"}`, res.out)
+		assert.JSONEq(t, `{"schema":"chainstack/v1","value":"203.0.113.10","status":"activated"}`, res.out)
 		assertInOrder(t, res.out, `"schema"`, `"value"`, `"status"`)
 
 		res = h.run("access-rules", "get", "ND-GLOBAL", "NAR-404")

@@ -44,7 +44,7 @@ func TestObjectFromJSON_KeepsTheAPIsOrderAndValues(t *testing.T) {
 	p, out, _ := printTo(chainstack.FormatJSON)
 	require.NoError(t, p.Resource(obj, nil))
 	got := out.String()
-	assert.JSONEq(t, `{"schema":"chainstack/v0","z":1,"a":{"y":2,"b":3},"n":12345678901234567890,"u":"https://x/?a=1&b=2"}`, got)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","z":1,"a":{"y":2,"b":3},"n":12345678901234567890,"u":"https://x/?a=1&b=2"}`, got)
 	assertInOrder(t, got, `"schema"`, `"z"`, `"a"`, `"y"`, `"b"`, `"n"`, `"u"`)
 	assert.Contains(t, got, "12345678901234567890", "numbers aren't rounded")
 	assert.Contains(t, got, "a=1&b=2", "'&' isn't escaped")
@@ -99,7 +99,7 @@ func TestPrinterList_JSONEnvelope(t *testing.T) {
 	require.NoError(t, p.List(twoProjects(t), true, testColumns, false, "projects"))
 
 	got := out.String()
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[`+
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[`+
 		`{"id":"PR-1","name":"Prod — EU","created_at":"2026-10-01T09:30:00.123Z","creator":{"email":"a@example.com","id":"UR-1"},"big":12345678901234567890},`+
 		`{"id":"PR-22","name":"b","created_at":"2026-10-02T09:30:00Z","creator":{"email":"b@example.com"},"members":3}`+
 		`],"has_more":true}`, got)
@@ -113,11 +113,11 @@ func TestPrinterList_JSONEnvelope(t *testing.T) {
 func TestPrinterList_EmptyIsAnEmptyArray(t *testing.T) {
 	p, out, _ := printTo(chainstack.FormatJSON)
 	require.NoError(t, p.List(nil, false, testColumns, false, "projects"))
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[],"has_more":false}`, out.String())
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[],"has_more":false}`, out.String())
 
 	p, out, _ = printTo(chainstack.FormatYAML)
 	require.NoError(t, p.List(nil, false, testColumns, false, "projects"))
-	assert.Equal(t, "schema: chainstack/v0\nitems: []\nhas_more: false\n", out.String())
+	assert.Equal(t, "schema: chainstack/v1\nitems: []\nhas_more: false\n", out.String())
 }
 
 func TestPrinterList_YAMLKeepsOrder(t *testing.T) {
@@ -125,7 +125,7 @@ func TestPrinterList_YAMLKeepsOrder(t *testing.T) {
 
 	require.NoError(t, p.List(twoProjects(t), false, testColumns, false, "projects"))
 
-	assert.Equal(t, "schema: chainstack/v0\nitems:\n- name: Prod — EU\n  id: PR-1\n- name: b\n  id: PR-22\nhas_more: false\n", out.String())
+	assert.Equal(t, "schema: chainstack/v1\nitems:\n- name: Prod — EU\n  id: PR-1\n- name: b\n  id: PR-22\nhas_more: false\n", out.String())
 }
 
 func TestPrinterList_Table(t *testing.T) {
@@ -170,7 +170,7 @@ func TestPrinterList_Fields(t *testing.T) {
 		p, out, _ := printTo(chainstack.FormatJSON, "members", "id")
 		require.NoError(t, p.List(twoProjects(t), false, testColumns, false, "projects"))
 		got := out.String()
-		assert.JSONEq(t, `{"schema":"chainstack/v0","items":[{"members":null,"id":"PR-1"},{"members":3,"id":"PR-22"}],"has_more":false}`, got)
+		assert.JSONEq(t, `{"schema":"chainstack/v1","items":[{"members":null,"id":"PR-1"},{"members":3,"id":"PR-22"}],"has_more":false}`, got)
 		assertInOrder(t, got, `"members":null`, `"id":"PR-1"`, `"members":3`, `"id":"PR-22"`)
 	})
 
@@ -192,7 +192,7 @@ func TestPrinterList_Fields(t *testing.T) {
 	t.Run("an empty list has nothing to check", func(t *testing.T) {
 		p, out, _ := printTo(chainstack.FormatJSON, "nope")
 		require.NoError(t, p.List(nil, false, testColumns, false, "projects"))
-		assert.JSONEq(t, `{"schema":"chainstack/v0","items":[],"has_more":false}`, out.String())
+		assert.JSONEq(t, `{"schema":"chainstack/v1","items":[],"has_more":false}`, out.String())
 	})
 }
 

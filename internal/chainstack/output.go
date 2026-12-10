@@ -20,8 +20,8 @@ import (
 )
 
 // Schema labels every JSON and YAML result, so a program can tell which output
-// contract it's reading. It becomes "chainstack/v1" at GA.
-const Schema = "chainstack/v0"
+// contract it's reading. Its major version is the CLI's.
+const Schema = "chainstack/v1"
 
 // EnvOutput overrides the output format when --output isn't passed.
 const EnvOutput = "CHAINSTACK_OUTPUT"

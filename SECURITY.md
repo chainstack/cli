@@ -15,8 +15,7 @@ eligible for a reward; the program's rules apply.
 
 ## Supported versions
 
-Security fixes go into the latest release. chainstack is in public beta (0.x), so
-upgrade to the latest version to get them.
+Security fixes go into the latest release, so upgrade to it to get them.
 
 ## How chainstack handles your API key
 

@@ -210,7 +210,7 @@ func TestProjectsCreate(t *testing.T) {
 	res := h.run("projects", "create", "--name", "staging", "--description", "CI nodes")
 	require.Equal(t, 0, res.code, res.err)
 	got := decode(t, res.out)
-	assert.Equal(t, "chainstack/v0", got["schema"])
+	assert.Equal(t, "chainstack/v1", got["schema"])
 	assert.Equal(t, "PR-1", got["id"])
 	assert.Equal(t, "CI nodes", got["description"])
 
@@ -260,7 +260,7 @@ func TestProjectsCreate_DryRunSendsNothing(t *testing.T) {
 
 	res := h.run("projects", "create", "--name", "staging", "--dry-run", "--fields", "id")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/projects/","body":{"name":"staging"}},
 		"checks":[{"name":"duplicate","result":"pass","detail":"no project is named \"staging\""}]}`, res.out)
 
@@ -418,7 +418,7 @@ func TestProjectsUpdate(t *testing.T) {
 
 	res = h.run("projects", "update", "PR-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/projects/PR-1/","body":{"name":"x"}},
 		"checks":[{"name":"project_exists","result":"pass","detail":"PR-1 is \"production\""},
 			{"name":"duplicate","result":"pass","detail":"no other project is named \"x\""}]}`, res.out)
@@ -478,7 +478,7 @@ func TestProjectsDelete(t *testing.T) {
 
 	res = h.run("projects", "delete", "PR-1", "--yes")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","deleted":{"kind":"Project","id":"PR-1"}}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","deleted":{"kind":"Project","id":"PR-1"}}`, res.out)
 
 	h.inTTY, h.errTTY = true, true
 	h.stdin = "n\n"
@@ -547,7 +547,7 @@ func TestProjectsDelete_AProjectWithNodes(t *testing.T) {
 	api.set(func(api *projectsAPI) { api.nodes = nil })
 	res = h.run("projects", "delete", "pr-1", "--yes")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","deleted":{"kind":"Project","id":"PR-1"}}`, res.out, "the id as the API has it")
+	assert.JSONEq(t, `{"schema":"chainstack/v1","deleted":{"kind":"Project","id":"PR-1"}}`, res.out, "the id as the API has it")
 }
 
 func TestWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
@@ -567,7 +567,7 @@ func TestWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 
 	res := h.run("projects", "create", "--name", "x", "--fields", "id,members")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","id":"PR-1","members":null}`, res.out,
+	assert.JSONEq(t, `{"schema":"chainstack/v1","id":"PR-1","members":null}`, res.out,
 		"a field the API left out is null, not a failure after the write")
 }
 

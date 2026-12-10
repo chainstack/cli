@@ -4,9 +4,11 @@ The command-line interface for the [Chainstack](https://chainstack.com) Platform
 and manage projects, nodes and node access rules from a terminal, a script, CI, or an AI
 agent.
 
-chainstack is in public beta. Until 1.0, commands and output can change between minor
-versions; the `schema` field of every JSON result (`chainstack/v0`) names the output
-contract.
+chainstack follows [Semantic Versioning](https://semver.org). The `schema` field of every
+JSON and YAML result, `chainstack/v1`, names the output contract: within a major version,
+fields are only added, and an exit code keeps its meaning. Projects, access rules,
+deployment options and the organization in `auth status` carry the Platform API's own
+fields; the node shape, lists, dry runs and errors are the CLI's.
 
 ## Install
 
@@ -111,8 +113,9 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive and package has a GitHub build attestation. The 1.0.0 release candidates,
-built while the repository was private, have the signature but no build attestation.
+and each archive and package has a GitHub build attestation. Release candidates up to
+1.0.0-rc.3, built while the repository was private, have the signature but no build
+attestation.
 Download the files into one folder and run, in it:
 
 ```sh

@@ -78,7 +78,7 @@ func TestPrinterResource_JSON(t *testing.T) {
 
 	// Then it's one line, schema first, keys in order, '&' unescaped
 	got := out.String()
-	assert.JSONEq(t, `{"schema":"chainstack/v0","name":"my-node","url":"https://example.com/?a=1&b=2","nested":{"z":1,"a":2}}`, got)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","name":"my-node","url":"https://example.com/?a=1&b=2","nested":{"z":1,"a":2}}`, got)
 	assert.Equal(t, 1, strings.Count(got, "\n"))
 	assertInOrder(t, got, `"schema"`, `"name"`, `"url"`, `"nested"`, `"z"`, `"a"`)
 	assert.Contains(t, got, "a=1&b=2")
@@ -102,7 +102,7 @@ func TestPrinterResource_JSONIndentedInATerminal(t *testing.T) {
 
 	require.NoError(t, p.Resource(obj, rows))
 
-	assert.Contains(t, out.String(), "{\n  \"schema\": \"chainstack/v0\",\n  \"name\": \"my-node\",")
+	assert.Contains(t, out.String(), "{\n  \"schema\": \"chainstack/v1\",\n  \"name\": \"my-node\",")
 }
 
 func TestPrinterResource_YAMLKeepsOrder(t *testing.T) {
@@ -111,7 +111,7 @@ func TestPrinterResource_YAMLKeepsOrder(t *testing.T) {
 
 	require.NoError(t, p.Resource(obj, rows))
 
-	assert.Equal(t, "schema: chainstack/v0\nname: my-node\nurl: https://example.com/?a=1&b=2\nnested:\n  z: 1\n  a: 2\n", out.String())
+	assert.Equal(t, "schema: chainstack/v1\nname: my-node\nurl: https://example.com/?a=1&b=2\nnested:\n  z: 1\n  a: 2\n", out.String())
 }
 
 func TestPrinterResource_TableAndMarkdown(t *testing.T) {
@@ -133,7 +133,7 @@ func TestPrinterResource_Fields(t *testing.T) {
 	// Given --fields in a chosen order
 	p, out, _ := printTo(chainstack.FormatJSON, "url", "name")
 	require.NoError(t, p.Resource(obj, rows))
-	assert.JSONEq(t, `{"schema":"chainstack/v0","url":"https://example.com/?a=1&b=2","name":"my-node"}`, out.String())
+	assert.JSONEq(t, `{"schema":"chainstack/v1","url":"https://example.com/?a=1&b=2","name":"my-node"}`, out.String())
 	assertInOrder(t, out.String(), `"schema"`, `"url"`, `"name"`)
 
 	tableP, tableOut, _ := printTo(chainstack.FormatTable, "url", "name")

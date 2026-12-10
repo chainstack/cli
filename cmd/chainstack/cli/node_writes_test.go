@@ -261,7 +261,7 @@ func TestNodesCreate(t *testing.T) {
 	res := h.run(create()...)
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v0","id":"ND-1","name":"eth-ci","status":"pending",`+
+	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v1","id":"ND-1","name":"eth-ci","status":"pending",`+
 		`"project":"PR-1","protocol":"ethereum","network":"ethereum-sepolia-testnet","blockchain":"BC-1","cloud":"CC-0016",`+
 		`"region":"global1","provider":"chainstack_global","type":"global","role":"peer","archive":false,"client":"geth",`), res.out)
 	got := decode(t, res.out)
@@ -272,7 +272,7 @@ func TestNodesCreate(t *testing.T) {
 
 	res = h.run(create("--name", "eth-ci-2", "--show-credentials", "--fields", "https_endpoint,auth_key")...)
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","https_endpoint":"https://nd-2.p2pify.com/`+writeKey+`","auth_key":"`+writeKey+`"}`, res.out,
+	assert.JSONEq(t, `{"schema":"chainstack/v1","https_endpoint":"https://nd-2.p2pify.com/`+writeKey+`","auth_key":"`+writeKey+`"}`, res.out,
 		"an agent gets a usable endpoint straight from create")
 }
 
@@ -338,7 +338,7 @@ func TestNodesCreate_DryRun(t *testing.T) {
 
 	res := h.run(create("--dry-run")...)
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/","body":{"name":"eth-ci","project":"PR-1","blockchain":"BC-1","cloud":"CC-0016"}},
 		"checks":[
 			{"name":"project_exists","result":"pass","detail":"PR-1 is \"ci\""},
@@ -447,7 +447,7 @@ func TestNodesUpdate(t *testing.T) {
 
 	res = h.run("nodes", "update", "ND-1", "--name", "x", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/","body":{"name":"x"}},
 		"checks":[{"name":"node_exists","result":"pass","detail":"ND-1 is \"eth-prod\""},
 			{"name":"duplicate","result":"pass","detail":"no other node in PR-1 is named \"x\""}]}`, res.out)
@@ -511,7 +511,7 @@ func TestNodesDelete(t *testing.T) {
 
 	res = h.run("nodes", "delete", "ND-1", "--yes")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","deleted":{"kind":"Node","id":"ND-1"}}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","deleted":{"kind":"Node","id":"ND-1"}}`, res.out)
 	assert.Zero(t, api.count())
 
 	assert.Equal(t, []string{"POST /v2/nodes/", "DELETE /v2/nodes/ND-1/"}, api.writes(), "nothing sent unless confirmed")
@@ -528,7 +528,7 @@ func TestNodeWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 
 	res = h.run(create("--fields", "id,wss_endpoint")...)
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","id":"ND-1","wss_endpoint":null}`, res.out,
+	assert.JSONEq(t, `{"schema":"chainstack/v1","id":"ND-1","wss_endpoint":null}`, res.out,
 		"a details key this node lacks is null, not a failure after the create")
 }
 

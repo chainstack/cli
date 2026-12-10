@@ -206,7 +206,7 @@ func TestNodesList_JoinsV2AndV1(t *testing.T) {
 	ids, hasMore := list(t, res.out)
 	assert.Equal(t, []string{"ND-1", "ND-2", "ND-3"}, ids, "v2's order")
 	assert.False(t, hasMore)
-	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v0","items":[{"id":"ND-1","name":"eth-main","status":"running",`+
+	assert.True(t, strings.HasPrefix(res.out, `{"schema":"chainstack/v1","items":[{"id":"ND-1","name":"eth-main","status":"running",`+
 		`"project":"PR-1","protocol":"ethereum","network":"ethereum-mainnet","blockchain":"BC-1","cloud":"CC-0016",`+
 		`"region":"global1","provider":"chainstack_global","type":"global","role":"peer","archive":false,"client":"geth",`+
 		`"created_at":"2026-03-01T00:00:00Z","creator":{"id":"UR-1","kind":"console"},"api_namespaces":["eth"],`+
@@ -408,7 +408,7 @@ func TestNodesGet(t *testing.T) {
 	res := h.run("node", "get", "ND-2")
 	require.Equal(t, 0, res.code, res.err)
 	got := decode(t, res.out)
-	assert.Equal(t, "chainstack/v0", got["schema"])
+	assert.Equal(t, "chainstack/v1", got["schema"])
 	assert.Equal(t, "solana-mainnet", got["network"])
 	assert.Equal(t, "dedicated", got["type"])
 	assert.Equal(t, "https://nd-2.p2pify.com/****", got["https_endpoint"])
@@ -417,7 +417,7 @@ func TestNodesGet(t *testing.T) {
 
 	res = h.run("nodes", "get", "ND-2", "--show-credentials", "--fields", "auth_key,https_endpoint")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","auth_key":"`+nodeKeys[2]+`","https_endpoint":"https://nd-2.p2pify.com/`+nodeKeys[2]+`"}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","auth_key":"`+nodeKeys[2]+`","https_endpoint":"https://nd-2.p2pify.com/`+nodeKeys[2]+`"}`, res.out)
 
 	res = h.run("nodes", "get", "ND-2", "-o", "table")
 	require.Equal(t, 0, res.code, res.err)
