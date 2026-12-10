@@ -4,9 +4,18 @@ The command-line interface for the [Chainstack](https://chainstack.com) Platform
 and manage projects, nodes and node access rules from a terminal, a script, CI, or an AI
 agent.
 
-chainstack is in public beta. Until 1.0, commands and output can change between minor
-versions; the `schema` field of every JSON result (`chainstack/v0`) names the output
-contract.
+chainstack follows [Semantic Versioning](https://semver.org). The `schema` field of every
+JSON and YAML result, `chainstack/v1`, names the output contract: within a major version, a
+field the CLI owns is never renamed or removed, and an exit code never changes meaning.
+The CLI owns the results it builds itself: the `schema` label, list envelopes, dry runs,
+delete results (`deleted.kind` and `deleted.id`), `version`, `auth login`, `auth status`
+and `auth logout` apart from the `organization` they show, and the `warning`, `request` and
+`error` lines on stderr. Of the API's results, it owns `creator` on nodes and projects, and
+a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
+`blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`, `client`,
+`created_at`, `auth_username`, `auth_password` and `auth_key`. Every other field comes from
+the Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+fields of projects, access rules, deployment options and the organization.
 
 ## Install
 
@@ -111,8 +120,9 @@ chainstack nodes list --json --fields id,name,status
 ## Verify a release
 
 Each release's `checksums.txt` is signed keylessly with Sigstore by the release workflow,
-and each archive and package has a GitHub build attestation. The 1.0.0 release candidates,
-built while the repository was private, have the signature but no build attestation.
+and each archive and package has a GitHub build attestation. Release candidates up to
+1.0.0-rc.3, built while the repository was private, have the signature but no build
+attestation.
 Download the files into one folder and run, in it:
 
 ```sh

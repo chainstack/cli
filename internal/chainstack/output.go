@@ -20,8 +20,8 @@ import (
 )
 
 // Schema labels every JSON and YAML result, so a program can tell which output
-// contract it's reading. It becomes "chainstack/v1" at GA.
-const Schema = "chainstack/v0"
+// contract it's reading. Its major version is the CLI's.
+const Schema = "chainstack/v1"
 
 // EnvOutput overrides the output format when --output isn't passed.
 const EnvOutput = "CHAINSTACK_OUTPUT"
@@ -341,10 +341,14 @@ func writeOut(w io.Writer, s string) error {
 	return nil
 }
 
+// withSchema puts the CLI's schema label first. A top-level "schema" from the
+// API is left out, so it can't replace the label.
 func withSchema(obj *Object) *Object {
 	labelled := NewObject().Set("schema", Schema)
 	for _, key := range obj.keys {
-		labelled.Set(key, obj.values[key])
+		if key != "schema" {
+			labelled.Set(key, obj.values[key])
+		}
 	}
 	return labelled
 }

@@ -35,7 +35,7 @@ func TestProgress_AResultErasesTheLine(t *testing.T) {
 	require.NoError(t, p.Resource(chainstack.NewObject().Set("id", "PR-1"), nil))
 
 	assert.Equal(t, erase+"Fetched 1 project…"+erase, errOut.String())
-	assert.JSONEq(t, `{"schema":"chainstack/v0","id":"PR-1"}`, out.String())
+	assert.JSONEq(t, `{"schema":"chainstack/v1","id":"PR-1"}`, out.String())
 }
 
 func TestProgress_OnlyWhenAsked(t *testing.T) {

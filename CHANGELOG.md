@@ -2,11 +2,20 @@
 
 All notable changes to chainstack are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0, a field is never
-renamed or removed from the JSON output, and an exit code never changes meaning, without a
-new major version.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0, a field the CLI
+owns is never renamed or removed from the JSON output, and an exit code never changes
+meaning, without a new major version.
+The CLI owns the results it builds itself: the `schema` label, list envelopes, dry runs,
+delete results (`deleted.kind` and `deleted.id`), `version`, `auth login`, `auth status`
+and `auth logout` apart from the `organization` they show, and the `warning`, `request` and
+`error` lines on stderr. Of the API's results, it owns `creator` on nodes and projects, and
+a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
+`blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`, `client`,
+`created_at`, `auth_username`, `auth_password` and `auth_key`. Every other field comes from
+the Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+fields of projects, access rules, deployment options and the organization.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-11
 
 The first release of chainstack, the command-line interface for the Chainstack Platform.
 
@@ -44,7 +53,8 @@ The first release of chainstack, the command-line interface for the Chainstack P
   also refuses a rule whose type isn't ip or origin. The API decides anything else, such as
   a port.
 - Output as a table in a terminal and JSON otherwise; `-o yaml` and `-o markdown`;
-  `--fields` to pick fields. Every list returns all rows; `--limit` caps them. In
+  `--fields` to pick fields. Every JSON and YAML result carries
+  `"schema": "chainstack/v1"`. Every list returns all rows; `--limit` caps them. In
   `-o markdown`, values are escaped, so what someone typed can't become an image, HTML or a
   link with hidden text where the table renders. A bare URL still shows as a link, and a
   renderer that turns URLs into links can percent-decode its label, so a URL in a value is
@@ -95,5 +105,6 @@ The first release of chainstack, the command-line interface for the Chainstack P
   download.
 - Release files named for the systems they're for (`macOS_universal`, `linux_x86_64`,
   `windows_arm64` and so on), each archive holding only the binary, and `.deb`, `.rpm` and
-  Arch Linux packages. The installers fetch these names, so they can't install
-  v1.0.0-rc.1, which had the old ones; download that from its release page.
+  Arch Linux packages.
+
+[1.0.0]: https://github.com/chainstack/cli/releases/tag/v1.0.0

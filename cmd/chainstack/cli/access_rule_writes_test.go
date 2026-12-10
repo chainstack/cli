@@ -239,7 +239,7 @@ func TestAccessRulesCreate(t *testing.T) {
 	res := h.run("access-rules", "create", "ND-1", "--type", " IP ", "--value", " 203.0.113.10 ")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","id":"NAR-1","node_id":"ND-1","type":"ip","value":"203.0.113.10",
+	assert.JSONEq(t, `{"schema":"chainstack/v1","id":"NAR-1","node_id":"ND-1","type":"ip","value":"203.0.113.10",
 		"status":"deactivated","created_at":"2026-10-21T09:30:00Z","updated_at":"2026-10-21T09:30:00Z"}`, res.out)
 	assert.Equal(t, []string{"POST " + rulesPath}, api.writes())
 	api.mu.Lock()
@@ -326,7 +326,7 @@ func TestAccessRulesCreate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "create", "ND-1", "--type", "origin", "--value", "example.org", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/","body":{"type":"origin","value":"example.org"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 2 access rules, 1 activated"},
@@ -480,7 +480,7 @@ func TestAccessRulesUpdate_DryRun(t *testing.T) {
 	res := h.run("access-rules", "update", "ND-1", "NAR-1", "--status", "activated", "--value", "b.com", "--dry-run")
 
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"PATCH","path":"/v2/nodes/ND-1/access-rules/NAR-1/","body":{"value":"b.com","status":"activated"}},
 		"checks":[
 			{"name":"rule_exists","result":"pass","detail":"NAR-1 is origin a.com, deactivated"},
@@ -529,7 +529,7 @@ func TestAccessRulesDelete(t *testing.T) {
 
 	res = h.run("access-rules", "delete", "ND-1", "NAR-1", "--yes")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","deleted":{"kind":"AccessRule","id":"NAR-1"}}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","deleted":{"kind":"AccessRule","id":"NAR-1"}}`, res.out)
 	assert.Contains(t, res.err, "Node ND-1 has no active IP address rules")
 	assert.Equal(t, []string{"NAR-2 activated"}, api.statuses())
 
@@ -585,7 +585,7 @@ func TestAccessRulesSetStatus(t *testing.T) {
 
 	res := h.run("access-rules", "set-status", "ND-1", "--status", "activated", "--dry-run")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","dry_run":true,"organization":{"id":"RG-123456","name":"Acme"},
 		"request":{"method":"POST","path":"/v2/nodes/ND-1/access-rules/bulk-update-status/","body":{"status":"activated"}},
 		"checks":[
 			{"name":"access_rules","result":"pass","detail":"ND-1 has 3 access rules, 0 activated"},
@@ -594,7 +594,7 @@ func TestAccessRulesSetStatus(t *testing.T) {
 
 	res = h.run("access-rules", "set-status", "ND-1", "--status", "activated", "--fields", "id,status")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","items":[{"id":"NAR-1","status":"activated"},{"id":"NAR-2","status":"activated"},
+	assert.JSONEq(t, `{"schema":"chainstack/v1","items":[{"id":"NAR-1","status":"activated"},{"id":"NAR-2","status":"activated"},
 		{"id":"NAR-3","status":"activated"}],"has_more":false}`, res.out, "the node's rules, read after")
 
 	res = h.run("access-rules", "set-status", "ND-1", "--status", "deactivated")
@@ -710,7 +710,7 @@ func TestAccessRuleWrites_FieldsAreCheckedBeforeSending(t *testing.T) {
 
 	res := h.run("access-rules", "create", "ND-1", "--type", "ip", "--value", "5.6.7.8", "--fields", "id,status")
 	require.Equal(t, 0, res.code, res.err)
-	assert.JSONEq(t, `{"schema":"chainstack/v0","id":"NAR-2","status":"deactivated"}`, res.out)
+	assert.JSONEq(t, `{"schema":"chainstack/v1","id":"NAR-2","status":"deactivated"}`, res.out)
 }
 
 func TestAccessRulesCreate_TheAPIsFieldErrors(t *testing.T) {
