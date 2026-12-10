@@ -40,13 +40,17 @@ with the close names when it matches nothing.
 
 - Without a terminal the output is JSON. **A list is an object, not an array:**
   `{"schema", "items", "has_more"}` — read rows with `jq '.items[]'`.
-- `"schema": "chainstack/v1"` is on every JSON and YAML result. Within v1, the fields the CLI
-  owns stay: the list envelope, dry runs, errors and warnings, `creator` on nodes and
-  projects, and a node's fixed fields — `id`, `name`, `status`, `project`, `protocol`,
-  `network`, `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`,
-  `client`, `created_at` and `auth_*`. A node's endpoints, such as `https_endpoint`, its other
-  `details` keys, and the fields of projects, access rules and deployment options are the
-  API's, and change if the API changes them.
+- `"schema": "chainstack/v1"` is on every JSON and YAML result. Within v1, a field the CLI
+  owns is never renamed or removed. The CLI owns the results it builds itself: the `schema`
+  label, list envelopes, dry runs, delete results (`deleted.kind` and `deleted.id`),
+  `version`, `auth login`, `auth status` and `auth logout` apart from the `organization`
+  they show, and the `warning`, `request` and `error` lines on stderr. Of the API's results,
+  it owns `creator` on nodes and projects, and a node's fixed fields: `id`, `name`,
+  `status`, `project`, `protocol`, `network`, `blockchain`, `cloud`, `region`, `provider`,
+  `type`, `role`, `archive`, `client`, `created_at`, `auth_username`, `auth_password` and
+  `auth_key`. Every other field comes from the Platform API as it sends it: a node's
+  endpoints and its other `details` keys, and the fields of projects, access rules,
+  deployment options and the organization. Those change if the API changes them.
 - Pass `--fields id,name,…` to keep output small. In a large organization a full `nodes list`
   takes a while: when you need only a few, add `--limit` (it stops reading once that many
   match, unless `--order-by`, `--type` or `--archive` is set); otherwise get what you need in

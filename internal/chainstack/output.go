@@ -341,10 +341,14 @@ func writeOut(w io.Writer, s string) error {
 	return nil
 }
 
+// withSchema puts the CLI's schema label first. A top-level "schema" from the
+// API is left out, so it can't replace the label.
 func withSchema(obj *Object) *Object {
 	labelled := NewObject().Set("schema", Schema)
 	for _, key := range obj.keys {
-		labelled.Set(key, obj.values[key])
+		if key != "schema" {
+			labelled.Set(key, obj.values[key])
+		}
 	}
 	return labelled
 }

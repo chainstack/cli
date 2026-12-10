@@ -5,12 +5,15 @@ All notable changes to chainstack are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0, a field the CLI
 owns is never renamed or removed from the JSON output, and an exit code never changes
 meaning, without a new major version.
-The CLI owns the list envelope, dry runs, errors and warnings, `creator` on nodes and
-projects, and a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`,
-`network`, `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`,
-`client`, `created_at` and the `auth_*` credentials. Every other field comes from the
-Platform API as it sends it: a node's endpoints and its other `details` keys, and the
-fields of projects, access rules, deployment options and the organization in `auth status`.
+The CLI owns the results it builds itself: the `schema` label, list envelopes, dry runs,
+delete results (`deleted.kind` and `deleted.id`), `version`, `auth login`, `auth status`
+and `auth logout` apart from the `organization` they show, and the `warning`, `request` and
+`error` lines on stderr. Of the API's results, it owns `creator` on nodes and projects, and
+a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
+`blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`, `client`,
+`created_at`, `auth_username`, `auth_password` and `auth_key`. Every other field comes from
+the Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+fields of projects, access rules, deployment options and the organization.
 
 ## [1.0.0] - 2026-12-10
 

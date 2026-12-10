@@ -95,6 +95,23 @@ func assertInOrder(t *testing.T, s string, parts ...string) {
 	}
 }
 
+func TestPrinterResource_SchemaIsTheCLIs(t *testing.T) {
+	for _, format := range []chainstack.Format{chainstack.FormatJSON, chainstack.FormatYAML} {
+		// Given a resource whose API object has a top-level schema field of its own
+		p, out, _ := printTo(format)
+		obj := chainstack.NewObject().Set("name", "my-node").Set("schema", "api/v9")
+
+		// When it's printed
+		require.NoError(t, p.Resource(obj, nil))
+
+		// Then the label is the CLI's, once, and the API's value is left out
+		got := out.String()
+		assert.Contains(t, got, chainstack.Schema, format)
+		assert.NotContains(t, got, "api/v9", format)
+		assert.Equal(t, 1, strings.Count(got, "schema"), format)
+	}
+}
+
 func TestPrinterResource_JSONIndentedInATerminal(t *testing.T) {
 	p, out, _ := printTo(chainstack.FormatJSON)
 	p.Indent = true
