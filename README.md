@@ -14,7 +14,7 @@ and `auth logout` apart from the `organization` they show, and the `warning`, `r
 a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
 `blockchain`, `cloud`, `region`, `provider`, `type`, `role`, `archive`, `client`,
 `created_at`, `auth_username`, `auth_password` and `auth_key`. Every other field comes from
-the Platform API as it sends it: a node's endpoints and its other `details` keys, and the
+the Platform API: a node's endpoints and its other `details` keys, and the
 fields of projects, access rules, deployment options and the organization.
 
 ## Install

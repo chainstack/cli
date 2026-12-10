@@ -48,7 +48,7 @@ with the close names when it matches nothing.
   it owns `creator` on nodes and projects, and a node's fixed fields: `id`, `name`,
   `status`, `project`, `protocol`, `network`, `blockchain`, `cloud`, `region`, `provider`,
   `type`, `role`, `archive`, `client`, `created_at`, `auth_username`, `auth_password` and
-  `auth_key`. Every other field comes from the Platform API as it sends it: a node's
+  `auth_key`. Every other field comes from the Platform API: a node's
   endpoints and its other `details` keys, and the fields of projects, access rules,
   deployment options and the organization. Those change if the API changes them.
 - Pass `--fields id,name,…` to keep output small. In a large organization a full `nodes list`
