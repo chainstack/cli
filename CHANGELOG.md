@@ -23,8 +23,10 @@ fields of projects, access rules, deployment options and the organization.
   an HTTP/2 connection through an HTTPS proxy pooled under the wrong host
   ([GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049)), and excessive CPU use on
   internationalized host names ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051)) and
-  on many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). Upgrade by
-  running the installer again.
+  on many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). Upgrade the
+  way you installed it: run the installer again, install the new `.deb`, `.rpm` or Arch
+  package, or replace the binary from the new archive. Then run `chainstack version` from
+  the shell or job that uses it, and check that it reports 1.0.1.
 
 ## [1.0.0] - 2026-12-11
 
