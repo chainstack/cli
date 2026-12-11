@@ -15,6 +15,17 @@ a node's fixed fields: `id`, `name`, `status`, `project`, `protocol`, `network`,
 the Platform API: a node's endpoints and its other `details` keys, and the
 fields of projects, access rules, deployment options and the organization.
 
+## [1.0.1] - 2026-12-11
+
+### Security
+
+- Built with Go 1.26.12, which fixes three vulnerabilities in Go 1.26.11's `net/http`:
+  an HTTP/2 connection through an HTTPS proxy pooled under the wrong host
+  ([GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049)), and excessive CPU use on
+  internationalized host names ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051)) and
+  on many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). Upgrade by
+  running the installer again.
+
 ## [1.0.0] - 2026-12-11
 
 The first release of chainstack, the command-line interface for the Chainstack Platform.
@@ -107,4 +118,5 @@ The first release of chainstack, the command-line interface for the Chainstack P
   `windows_arm64` and so on), each archive holding only the binary, and `.deb`, `.rpm` and
   Arch Linux packages.
 
+[1.0.1]: https://github.com/chainstack/cli/releases/tag/v1.0.1
 [1.0.0]: https://github.com/chainstack/cli/releases/tag/v1.0.0
